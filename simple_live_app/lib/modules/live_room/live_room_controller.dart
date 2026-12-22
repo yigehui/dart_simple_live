@@ -121,6 +121,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     scrollController.addListener(scrollListener);
 
     super.onInit();
+    _startStallWatchdog();
   }
 
   void scrollListener() {
@@ -348,7 +349,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   }
 
   /// 初始化播放器
-  Future<bool> getPlayQualites() async {
+  Future<bool> getPlayQualites({int? preferredLineIndex}) async {
     qualites.clear();
     currentQuality = -1;
 
@@ -374,7 +375,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
         currentQuality = middle;
       }
 
-      return await getPlayUrl();
+      return await getPlayUrl(preferredLineIndex: preferredLineIndex);
     } catch (e) {
       Log.logPrint(e);
       _showPlaybackError("无法读取播放清晰度");
@@ -402,7 +403,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     return qualityLevel;
   }
 
-  Future<bool> getPlayUrl() async {
+  Future<bool> getPlayUrl({int? preferredLineIndex}) async {
     playUrls.clear();
     currentQualityInfo.value = qualites[currentQuality].quality;
     currentLineInfo.value = "";
@@ -416,7 +417,11 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       }
       playUrls.value = playUrl.urls;
       playHeaders = playUrl.headers;
-      currentLineIndex = 0;
+      currentLineIndex = preferredLineIndex != null &&
+              preferredLineIndex >= 0 &&
+              preferredLineIndex < playUrls.length
+          ? preferredLineIndex
+          : 0;
       currentLineInfo.value = "线路${currentLineIndex + 1}";
       //重置错误次数
       mediaErrorRetryCount = 0;
@@ -451,7 +456,8 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     // 初始化播放器并设置 ao 参数
     await initializePlayer();
 
-    await player.open(Playlist(mediaList));
+    await player.open(Playlist(mediaList, index: currentLineIndex));
+    _resetStallWatchdog();
   }
 
   void setPlayer() async {
@@ -492,6 +498,61 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   bool _recoverPending = false;
   int _playbackSession = 0;
 
+  Timer? _stallWatchdogTimer;
+  Duration _lastWatchdogPosition = Duration.zero;
+  int _stalledTicks = 0;
+  bool _hasPlaybackStarted = false;
+
+  void _startStallWatchdog() {
+    _stallWatchdogTimer?.cancel();
+    _stallWatchdogTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _checkPlaybackStall(),
+    );
+  }
+
+  void _resetStallWatchdog() {
+    _lastWatchdogPosition = Duration.zero;
+    _stalledTicks = 0;
+    _hasPlaybackStarted = false;
+  }
+
+  /// 播放地址过期或 CDN 卡住时，播放器可能只显示缓冲而不会触发 completed/error。
+  void _checkPlaybackStall() {
+    if (_isRecovering ||
+        !liveStatus.value ||
+        detail.value?.isRecord == true ||
+        isBackground) {
+      _resetStallWatchdog();
+      return;
+    }
+    final state = player.state;
+    if (!state.playing) {
+      _stalledTicks = 0;
+      return;
+    }
+    if (state.position != _lastWatchdogPosition) {
+      _lastWatchdogPosition = state.position;
+      _stalledTicks = 0;
+      if (state.position > Duration.zero) {
+        _hasPlaybackStarted = true;
+      }
+      return;
+    }
+    if (!_hasPlaybackStarted) {
+      return;
+    }
+    _stalledTicks += 1;
+    final threshold = state.buffering ? 5 : 10;
+    if (_stalledTicks < threshold) {
+      return;
+    }
+    _stalledTicks = 0;
+    _hasPlaybackStarted = false;
+    Log.d("播放卡顿超过${threshold}秒，刷新直播流");
+    unawaited(recoverPlayback(initialDelay: Duration.zero));
+  }
+
   /// 播放地址有有效期，断流后先确认主播是否仍在直播，再刷新详情和播放地址
   Future<void> recoverPlayback({
     Duration initialDelay = const Duration(seconds: 1),
@@ -506,6 +567,8 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     }
     _isRecovering = true;
     final session = _playbackSession;
+    final previousLineIndex = currentLineIndex;
+    final previousLineCount = playUrls.length;
     var attempt = 0;
     try {
       while (session == _playbackSession) {
@@ -546,7 +609,12 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
             return;
           }
           detail.value = newDetail;
-          final ok = await getPlayQualites();
+          final preferredLineIndex = previousLineCount > 0
+              ? (previousLineIndex + 1) % previousLineCount
+              : null;
+          final ok = await getPlayQualites(
+            preferredLineIndex: preferredLineIndex,
+          );
           if (session != _playbackSession) {
             return;
           }
@@ -1163,6 +1231,9 @@ ${error?.stackTrace}''');
     _playbackSession++;
     _isRecovering = false;
     _recoverPending = false;
+    _stallWatchdogTimer?.cancel();
+    _stallWatchdogTimer = null;
+    _resetStallWatchdog();
     WidgetsBinding.instance.removeObserver(this);
     scrollController.removeListener(scrollListener);
     autoExitTimer?.cancel();

@@ -279,6 +279,9 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
 
   /// 加载直播间信息
   void loadData() async {
+    final session = ++_playbackSession;
+    _isRecovering = false;
+    _recoverPending = false;
     try {
       SmartDialog.showLoading(msg: "");
       loadError.value = false;
@@ -286,6 +289,9 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       update();
       addSysMsg("正在读取直播间信息");
       detail.value = await site.liveSite.getRoomDetail(roomId: roomId);
+      if (session != _playbackSession) {
+        return;
+      }
 
       if (site.id == Constant.kDouyin) {
         // 1.6.0之前收藏的WebRid
@@ -322,7 +328,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       online.value = detail.value!.online;
       liveStatus.value = detail.value!.status || detail.value!.isRecord;
       if (liveStatus.value) {
-        getPlayQualites();
+        unawaited(getPlayQualites());
       }
       if (detail.value!.isRecord) {
         addSysMsg("当前主播未开播，正在轮播录像");
@@ -342,7 +348,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   }
 
   /// 初始化播放器
-  void getPlayQualites() async {
+  Future<bool> getPlayQualites() async {
     qualites.clear();
     currentQuality = -1;
 
@@ -351,8 +357,8 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
           await site.liveSite.getPlayQualites(detail: detail.value!);
 
       if (playQualites.isEmpty) {
-        SmartDialog.showToast("无法读取播放清晰度");
-        return;
+        _showPlaybackError("无法读取播放清晰度");
+        return false;
       }
       qualites.value = playQualites;
       var qualityLevel = await getQualityLevel();
@@ -368,10 +374,17 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
         currentQuality = middle;
       }
 
-      getPlayUrl();
+      return await getPlayUrl();
     } catch (e) {
       Log.logPrint(e);
-      SmartDialog.showToast("无法读取播放清晰度");
+      _showPlaybackError("无法读取播放清晰度");
+      return false;
+    }
+  }
+
+  void _showPlaybackError(String message) {
+    if (!_isRecovering) {
+      SmartDialog.showToast(message);
     }
   }
 
@@ -389,24 +402,31 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     return qualityLevel;
   }
 
-  void getPlayUrl() async {
+  Future<bool> getPlayUrl() async {
     playUrls.clear();
     currentQualityInfo.value = qualites[currentQuality].quality;
     currentLineInfo.value = "";
     currentLineIndex = -1;
-    var playUrl = await site.liveSite
-        .getPlayUrls(detail: detail.value!, quality: qualites[currentQuality]);
-    if (playUrl.urls.isEmpty) {
-      SmartDialog.showToast("无法读取播放地址");
-      return;
+    try {
+      var playUrl = await site.liveSite.getPlayUrls(
+          detail: detail.value!, quality: qualites[currentQuality]);
+      if (playUrl.urls.isEmpty) {
+        _showPlaybackError("无法读取播放地址");
+        return false;
+      }
+      playUrls.value = playUrl.urls;
+      playHeaders = playUrl.headers;
+      currentLineIndex = 0;
+      currentLineInfo.value = "线路${currentLineIndex + 1}";
+      //重置错误次数
+      mediaErrorRetryCount = 0;
+      await initPlaylist();
+      return true;
+    } catch (e) {
+      Log.logPrint(e);
+      _showPlaybackError("无法读取播放地址");
+      return false;
     }
-    playUrls.value = playUrl.urls;
-    playHeaders = playUrl.headers;
-    currentLineIndex = 0;
-    currentLineInfo.value = "线路${currentLineIndex + 1}";
-    //重置错误次数
-    mediaErrorRetryCount = 0;
-    initPlaylist();
   }
 
   void changePlayLine(int index) {
@@ -416,7 +436,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     setPlayer();
   }
 
-  void initPlaylist() async {
+  Future<void> initPlaylist() async {
     currentLineInfo.value = "线路${currentLineIndex + 1}";
     errorMsg.value = "";
 
@@ -457,9 +477,9 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     }
 
     Log.d("播放结束");
-    // 遍历线路，如果全部链接都断开就是直播结束了
+    // 遍历线路，如果全部链接都断开，先确认直播状态再决定是否刷新地址或标记下播
     if (playUrls.length - 1 == currentLineIndex) {
-      liveStatus.value = false;
+      await recoverPlayback();
     } else {
       changePlayLine(currentLineIndex + 1);
 
@@ -468,9 +488,97 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   }
 
   int mediaErrorRetryCount = 0;
+  bool _isRecovering = false;
+  bool _recoverPending = false;
+  int _playbackSession = 0;
+
+  /// 播放地址有有效期，断流后先确认主播是否仍在直播，再刷新详情和播放地址
+  Future<void> recoverPlayback({
+    Duration initialDelay = const Duration(seconds: 1),
+  }) async {
+    if (_isRecovering) {
+      _recoverPending = true;
+      return;
+    }
+    if (detail.value?.isRecord == true) {
+      liveStatus.value = false;
+      return;
+    }
+    _isRecovering = true;
+    final session = _playbackSession;
+    var attempt = 0;
+    try {
+      while (session == _playbackSession) {
+        var isLiving = true;
+        try {
+          isLiving = await site.liveSite.getLiveStatus(roomId: roomId);
+        } catch (e) {
+          // 网络异常不能当作下播
+          Log.logPrint(e);
+        }
+        if (session != _playbackSession) {
+          return;
+        }
+        if (!isLiving) {
+          liveStatus.value = false;
+          errorMsg.value = "";
+          Log.d("确认主播已下播");
+          return;
+        }
+
+        liveStatus.value = true;
+        attempt += 1;
+        if (attempt == 1) {
+          addSysMsg("播放中断，正在重新获取直播流");
+        }
+        Log.d("播放中断，仍在直播，第$attempt次重新获取播放地址");
+        final delay = attempt == 1
+            ? initialDelay
+            : Duration(seconds: attempt <= 3 ? attempt : 10);
+        await Future.delayed(delay);
+        if (session != _playbackSession) {
+          return;
+        }
+
+        try {
+          final newDetail = await site.liveSite.getRoomDetail(roomId: roomId);
+          if (session != _playbackSession) {
+            return;
+          }
+          detail.value = newDetail;
+          final ok = await getPlayQualites();
+          if (session != _playbackSession) {
+            return;
+          }
+          if (ok) {
+            errorMsg.value = "";
+            await Future.delayed(const Duration(seconds: 2));
+            if (session != _playbackSession) {
+              return;
+            }
+            if (!_recoverPending) {
+              return;
+            }
+            _recoverPending = false;
+          }
+        } catch (e) {
+          Log.logPrint(e);
+        }
+      }
+    } finally {
+      if (session == _playbackSession) {
+        _isRecovering = false;
+        if (_recoverPending) {
+          _recoverPending = false;
+          unawaited(recoverPlayback(initialDelay: Duration.zero));
+        }
+      }
+    }
+  }
+
   @override
   void mediaError(String error) async {
-    super.mediaEnd();
+    super.mediaError(error);
     if (mediaErrorRetryCount < 2) {
       Log.d("播放失败，尝试第${mediaErrorRetryCount + 1}次刷新");
       if (mediaErrorRetryCount == 1) {
@@ -484,8 +592,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
     }
 
     if (playUrls.length - 1 == currentLineIndex) {
-      errorMsg.value = "播放失败";
-      SmartDialog.showToast("播放失败:$error");
+      await recoverPlayback();
     } else {
       //currentLineIndex += 1;
       //setPlayer();
@@ -1053,6 +1160,9 @@ ${error?.stackTrace}''');
 
   @override
   void onClose() {
+    _playbackSession++;
+    _isRecovering = false;
+    _recoverPending = false;
     WidgetsBinding.instance.removeObserver(this);
     scrollController.removeListener(scrollListener);
     autoExitTimer?.cancel();

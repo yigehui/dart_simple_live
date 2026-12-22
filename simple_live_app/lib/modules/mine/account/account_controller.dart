@@ -7,6 +7,7 @@ import 'package:simple_live_app/app/utils.dart';
 import 'package:simple_live_app/routes/route_path.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
 import 'package:simple_live_app/services/douyin_account_service.dart';
+import 'package:simple_live_app/services/douyu_account_service.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 
 class AccountController extends GetxController {
@@ -77,6 +78,30 @@ class AccountController extends GetxController {
     }
     BiliBiliAccountService.instance.setCookie(cookie);
     await BiliBiliAccountService.instance.loadUserInfo();
+  }
+
+  void douyuTap() async {
+    if (DouyuAccountService.instance.hasCookie.value) {
+      var result = await Utils.showAlertDialog(
+        "确定要清除斗鱼 Cookie 吗？清除后使用游客身份，播放地址约 5 分钟过期。",
+        title: "清除斗鱼 Cookie",
+      );
+      if (result) {
+        DouyuAccountService.instance.clearCookie();
+        SmartDialog.showToast("已清除斗鱼 Cookie");
+      }
+    } else {
+      var cookie = await Utils.showEditTextDialog(
+        "",
+        title: "请输入斗鱼 Cookie",
+        hintText: "浏览器登录斗鱼后复制 Cookie，例如 dy_did=...; acf_did=...; ltp0=...",
+      );
+      if (cookie == null || cookie.trim().isEmpty) {
+        return;
+      }
+      DouyuAccountService.instance.setCookie(cookie.trim());
+      SmartDialog.showToast("斗鱼 Cookie 已保存，重新进入直播间后生效");
+    }
   }
 
   void douyinTap() async {

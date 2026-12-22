@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+import 'package:simple_live_core/src/common/core_log.dart';
 import 'package:simple_live_core/src/common/http_client.dart';
 import 'package:simple_live_core/src/danmaku/douyu_danmaku.dart';
 import 'package:simple_live_core/src/interface/live_danmaku.dart';
@@ -24,6 +26,118 @@ class DouyuSite implements LiveSite {
 
   @override
   String name = "斗鱼直播";
+
+  /// 用户设置的斗鱼 Cookie。留空时使用游客身份，播放地址约 5 分钟过期。
+  String cookie = "";
+
+  static const String _did = "10000000000000000000000000001501";
+  static const String _apiDouyuEnc =
+      "https://www.douyu.com/wgapi/livenc/liveweb/websec/getEncryption";
+  static Map<String, dynamic> _encKey = {};
+
+  Map<String, String> _requestHeaders(String roomId, {String? cookieValue}) {
+    var effectiveCookie = (cookieValue ?? cookie).trim();
+    if (effectiveCookie.isEmpty) {
+      effectiveCookie = "dy_did=$_did; acf_did=$_did";
+    } else if (!effectiveCookie.contains("dy_did=")) {
+      effectiveCookie = "dy_did=$_did; acf_did=$_did; $effectiveCookie";
+    }
+    return {
+      "accept": "*/*",
+      "accept-language": "zh-CN,zh;q=0.9,en;q=0.8",
+      "origin": "https://www.douyu.com",
+      "referer": roomId.isEmpty
+          ? "https://www.douyu.com"
+          : "https://www.douyu.com/$roomId",
+      "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 Edg/114.0.1823.43",
+      "cookie": effectiveCookie,
+    };
+  }
+
+  Future<void> _encKeyUpdate({String? cookieValue}) async {
+    final expireAt = int.tryParse(_encKey["expire_at"].toString()) ?? 0;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    if (expireAt > now) {
+      return;
+    }
+    final result = await HttpClient.instance.getJson(
+      _apiDouyuEnc,
+      queryParameters: {"did": _did},
+      header: _requestHeaders("", cookieValue: cookieValue),
+    );
+    final data = result["data"];
+    if (result["error"] != 0 || data == null) {
+      throw Exception("获取斗鱼播放签名失败: ${result["msg"]}");
+    }
+    _encKey = Map<String, dynamic>.from(data);
+    _encKey["expire_at"] = now + 5 * 60;
+  }
+
+  Future<String> _signPlay({
+    required String roomId,
+    int rate = -1,
+    String cdn = "hw-h5",
+    String? cookieValue,
+  }) async {
+    await _encKeyUpdate(cookieValue: cookieValue);
+    final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final randStr = _encKey["rand_str"]?.toString() ?? "";
+    final encTime = int.tryParse(_encKey["enc_time"].toString()) ?? 1;
+    final isSpecial = int.tryParse(_encKey["is_special"].toString()) ?? 0;
+    final key = _encKey["key"]?.toString() ?? "";
+    final salt = isSpecial == 1 ? "" : "$roomId$ts";
+    var secret = randStr;
+    for (var i = 0; i < encTime; i++) {
+      secret = md5.convert(utf8.encode("$secret$key")).toString();
+    }
+    final auth = md5.convert(utf8.encode("$secret$key$salt")).toString();
+    return Uri(
+      queryParameters: {
+        "enc_data": _encKey["enc_data"]?.toString() ?? "",
+        "tt": "$ts",
+        "did": _did,
+        "auth": auth,
+        "cdn": cdn,
+        "ver": "Douyu_new",
+        "rate": "$rate",
+        "hevc": "1",
+        "fa": "0",
+        "ive": "0",
+      },
+    ).query;
+  }
+
+  Future<Map<String, dynamic>> _postPlay({
+    required String roomId,
+    int rate = -1,
+    String cdn = "hw-h5",
+    String? cookieValue,
+  }) async {
+    final data = await _signPlay(
+      roomId: roomId,
+      rate: rate,
+      cdn: cdn,
+      cookieValue: cookieValue,
+    );
+    final result = await HttpClient.instance.postJson(
+      "https://www.douyu.com/lapi/live/getH5PlayV1/$roomId",
+      data: data,
+      header: _requestHeaders(roomId, cookieValue: cookieValue),
+      formUrlEncoded: true,
+    );
+    return Map<String, dynamic>.from(result as Map);
+  }
+
+  /// 部分 ws 线路支持 expire=0 延长地址有效期，其他线路保持原样。
+  static String normalizePlayUrl(String url) {
+    if (url.contains("expire=300") &&
+        url.contains("fcdn=ws") &&
+        !url.contains("expire=0")) {
+      return "$url&expire=0";
+    }
+    return url;
+  }
 
   @override
   LiveDanmaku getDanmaku() => DouyuDanmaku();
@@ -95,31 +209,39 @@ class DouyuSite implements LiveSite {
   Future<List<LivePlayQuality>> getPlayQualites({
     required LiveRoomDetail detail,
   }) async {
-    var data = detail.data.toString();
-    data += "&cdn=&rate=-1&ver=Douyu_223061205&iar=1&ive=1&hevc=0&fa=0";
     List<LivePlayQuality> qualities = [];
-    var result = await HttpClient.instance.postJson(
-      "https://www.douyu.com/lapi/live/getH5Play/${detail.roomId}",
-      data: data,
-      formUrlEncoded: true,
-    );
-
-    var cdns = <String>[];
-    for (var item in result["data"]["cdnsWithName"]) {
-      cdns.add(item["cdn"].toString());
+    var result = await _postPlay(roomId: detail.roomId);
+    if (result["error"] != 0 && cookie.trim().isNotEmpty) {
+      result = await _postPlay(roomId: detail.roomId, cookieValue: "");
     }
 
-    // 如果cdn以scdn开头，将其放到最后
-    cdns.sort((a, b) {
-      if (a.startsWith("scdn") && !b.startsWith("scdn")) {
-        return 1;
-      } else if (!a.startsWith("scdn") && b.startsWith("scdn")) {
-        return -1;
-      }
-      return 0;
-    });
+    if (result["error"] != 0 || result["data"] == null) {
+      throw Exception("获取斗鱼播放清晰度失败: ${result["msg"]}");
+    }
 
-    for (var item in result["data"]["multirates"]) {
+    var cdns = <String>[];
+    for (var item in (result["data"]["cdnsWithName"] ?? [])) {
+      var cdn = item["cdn"]?.toString() ?? "";
+      if (cdn.isNotEmpty && !cdns.contains(cdn)) {
+        cdns.add(cdn);
+      }
+    }
+    if (cdns.isEmpty) {
+      for (var item in (result["data"]["cdns"] ?? [])) {
+        var cdn = item.toString();
+        if (cdn.isNotEmpty && !cdns.contains(cdn)) {
+          cdns.add(cdn);
+        }
+      }
+    }
+
+    // 普通 CDN 优先，scdn 开头的 PCDN 线路放到最后
+    cdns = [
+      ...cdns.where((e) => !e.startsWith("scdn")),
+      ...cdns.where((e) => e.startsWith("scdn")),
+    ];
+
+    for (var item in (result["data"]["multirates"] ?? [])) {
       qualities.add(
         LivePlayQuality(
           quality: item["name"].toString(),
@@ -140,9 +262,17 @@ class DouyuSite implements LiveSite {
 
     List<String> urls = [];
     for (var item in data.cdns) {
-      var url = await getPlayUrl(detail.roomId, args, data.rate, item);
-      if (url.isNotEmpty) {
-        urls.add(url);
+      try {
+        var url = await getPlayUrl(detail.roomId, args, data.rate, item);
+        if (url.isEmpty) {
+          continue;
+        }
+        url = normalizePlayUrl(url);
+        if (!urls.contains(url)) {
+          urls.add(url);
+        }
+      } catch (e) {
+        CoreLog.w("斗鱼 CDN $item 获取播放地址失败: $e");
       }
     }
     return LivePlayUrl(urls: urls);
@@ -154,19 +284,32 @@ class DouyuSite implements LiveSite {
     int rate,
     String cdn,
   ) async {
-    args += "&cdn=$cdn&rate=$rate";
-    var result = await HttpClient.instance.postJson(
-      "https://www.douyu.com/lapi/live/getH5Play/$roomId",
-      data: args,
-      header: {
-        'referer': 'https://www.douyu.com/$roomId',
-        'user-agent':
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 Edg/114.0.1823.43",
-      },
-      formUrlEncoded: true,
-    );
+    var result = await _postPlay(roomId: roomId, rate: rate, cdn: cdn);
+    if (result["error"] != 0 && cookie.trim().isNotEmpty) {
+      result = await _postPlay(
+        roomId: roomId,
+        rate: rate,
+        cdn: cdn,
+        cookieValue: "",
+      );
+    }
 
-    return "${result["data"]["rtmp_url"]}/${HtmlUnescape().convert(result["data"]["rtmp_live"].toString())}";
+    var resultData = result["data"];
+    if (result["error"] != 0 || resultData == null) {
+      return "";
+    }
+    var rtmpUrl = resultData["rtmp_url"]?.toString() ?? "";
+    var rtmpLive = resultData["rtmp_live"]?.toString() ?? "";
+    if (rtmpUrl.isEmpty || rtmpLive.isEmpty || rtmpLive == "null") {
+      return "";
+    }
+    if (rtmpUrl.endsWith("/")) {
+      rtmpUrl = rtmpUrl.substring(0, rtmpUrl.length - 1);
+    }
+    if (rtmpLive.startsWith("/")) {
+      rtmpLive = rtmpLive.substring(1);
+    }
+    return "$rtmpUrl/${HtmlUnescape().convert(rtmpLive)}";
   }
 
   @override

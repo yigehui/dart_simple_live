@@ -45,10 +45,12 @@ class _TestController extends LiveRoomController {
 
   final Future<bool> Function() onRefresh;
   int refreshCalls = 0;
+  int? lastPreferredLineIndex;
 
   @override
-  Future<bool> getPlayQualites() async {
+  Future<bool> getPlayQualites({int? preferredLineIndex}) async {
     refreshCalls++;
+    lastPreferredLineIndex = preferredLineIndex;
     return onRefresh();
   }
 }
@@ -73,6 +75,22 @@ void main() {
     expect(liveSite.statusCalls, 2);
     expect(liveSite.detailCalls, 2);
     expect(controller.refreshCalls, 2);
+  });
+
+  test('stalled playback recovery rotates to next CDN line', () async {
+    final liveSite = _FakeLiveSite(live: true);
+    final controller = _TestController(
+      pSite: _site(liveSite),
+      pRoomId: '128489',
+      onRefresh: () async => true,
+    )
+      ..liveStatus.value = true
+      ..playUrls.value = ['https://cdn-a', 'https://cdn-b', 'https://cdn-c']
+      ..currentLineIndex = 0;
+
+    await controller.recoverPlayback(initialDelay: Duration.zero);
+
+    expect(controller.lastPreferredLineIndex, 1);
   });
 
   test('offline room is marked offline without refreshing stream', () async {

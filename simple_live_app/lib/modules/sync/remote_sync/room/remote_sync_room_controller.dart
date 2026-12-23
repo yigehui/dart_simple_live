@@ -16,6 +16,7 @@ import 'package:simple_live_app/models/db/follow_user.dart';
 import 'package:simple_live_app/models/db/history.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
 import 'package:simple_live_app/services/db_service.dart';
+import 'package:simple_live_app/services/douyu_account_service.dart';
 import 'package:simple_live_app/services/signalr_service.dart';
 
 class RemoteSyncRoomController extends BaseController {
@@ -185,10 +186,15 @@ class RemoteSyncRoomController extends BaseController {
   void onReceiveBiliAccount(bool overlay, String data) async {
     try {
       var jsonBody = json.decode(data);
-      var cookie = jsonBody['cookie'];
-      BiliBiliAccountService.instance.setCookie(cookie);
-      BiliBiliAccountService.instance.loadUserInfo();
-      SmartDialog.showToast('已同步哔哩哔哩账号');
+      if (jsonBody.containsKey('cookie')) {
+        var cookie = jsonBody['cookie'];
+        BiliBiliAccountService.instance.setCookie(cookie);
+        BiliBiliAccountService.instance.loadUserInfo();
+      }
+      if (jsonBody['douyuCookie'] is String) {
+        DouyuAccountService.instance.setCookie(jsonBody['douyuCookie']);
+      }
+      SmartDialog.showToast('已同步账号');
     } catch (e) {
       SmartDialog.showToast("同步失败:$e");
       Log.logPrint(e);
@@ -317,6 +323,45 @@ class RemoteSyncRoomController extends BaseController {
       );
       if (resp.isSuccess) {
         SmartDialog.showToast("已发送哔哩哔哩账号");
+      } else {
+        SmartDialog.showToast("发送失败:${resp.message}");
+      }
+    } catch (e) {
+      SmartDialog.showToast("同步失败:$e");
+      Log.logPrint(e);
+    } finally {
+      SmartDialog.dismiss();
+    }
+  }
+
+  void syncDouyuAccount() async {
+    try {
+      if (roomUsers.length <= 1) {
+        SmartDialog.showToast("无设备连接");
+        return;
+      }
+      if (!DouyuAccountService.instance.hasCookie.value) {
+        SmartDialog.showToast("未配置斗鱼 Cookie");
+        return;
+      }
+      SmartDialog.showLoading(msg: "发送中...");
+
+      var content = <String, dynamic>{
+        "douyuCookie": DouyuAccountService.instance.cookie,
+      };
+      // 旧版同步服务只提供 SendBiliAccount 这个账号通道；已登录 B 站时一并带上，
+      // 避免旧客户端收到缺少 cookie 的载荷后提示同步失败。
+      if (BiliBiliAccountService.instance.logined.value) {
+        content["cookie"] = BiliBiliAccountService.instance.cookie;
+      }
+      var resp = await signalR.sendContent(
+        roomName: currentRoomId.value,
+        action: "SendBiliAccount",
+        overlay: true,
+        content: json.encode(content),
+      );
+      if (resp.isSuccess) {
+        SmartDialog.showToast("已发送斗鱼账号");
       } else {
         SmartDialog.showToast("发送失败:${resp.message}");
       }

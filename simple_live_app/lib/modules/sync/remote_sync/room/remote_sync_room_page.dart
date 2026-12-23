@@ -196,6 +196,15 @@ class RemoteSyncRoomPage extends GetView<RemoteSyncRoomController> {
                     controller.syncBiliAccount();
                   },
                 ),
+                AppStyle.divider,
+                ListTile(
+                  leading: const Icon(Icons.live_tv),
+                  title: const Text("发送斗鱼账号"),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () {
+                    controller.syncDouyuAccount();
+                  },
+                ),
               ],
             ),
           ),

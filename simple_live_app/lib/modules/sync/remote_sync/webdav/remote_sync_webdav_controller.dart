@@ -22,6 +22,7 @@ import 'package:simple_live_app/models/db/history.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/webdav/webdav_client.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
 import 'package:simple_live_app/services/db_service.dart';
+import 'package:simple_live_app/services/douyu_account_service.dart';
 import 'package:simple_live_app/services/local_storage_service.dart';
 
 class RemoteSyncWebDAVController extends BaseController {
@@ -32,6 +33,7 @@ class RemoteSyncWebDAVController extends BaseController {
   var isSyncHistories = true.obs;
   var isSyncBlockWord = true.obs;
   var isSyncBilibiliAccount = true.obs;
+  var isSyncDouyuAccount = true.obs;
 
   late DAVClient davClient;
   var user = "--".obs;
@@ -42,6 +44,7 @@ class RemoteSyncWebDAVController extends BaseController {
   final _userHistoriesJsonName = 'SimpleLive_histories.json';
   final _userBlockedWordJsonName = 'SimpleLive_blocked_word.json';
   final _userBilibiliAccountJsonName = 'SimpleLive_bilibili_account.json';
+  final _userDouyuAccountJsonName = 'SimpleLive_douyu_account.json';
   final _userSettingsJsonName = 'SimpleLive_Settings.json';
   final _userTagsJsonName = 'SimpleLive_Tags.json';
 
@@ -207,6 +210,14 @@ class RemoteSyncWebDAVController extends BaseController {
           File(join(profile.path, _userBilibiliAccountJsonName));
       await bilibiliAccountJsonFile
           .writeAsString(jsonEncode(userBiliAccountCookieMap));
+      // douyu_account
+      var userDouyuAccountCookieMap = {
+        'data': {'cookie': DouyuAccountService.instance.cookie}
+      };
+      final douyuAccountJsonFile =
+          File(join(profile.path, _userDouyuAccountJsonName));
+      await douyuAccountJsonFile
+          .writeAsString(jsonEncode(userDouyuAccountCookieMap));
       // settings
       var settingList = LocalStorageService.instance.settingsBox.toMap();
       var dataSettingListMap = {'data': settingList};
@@ -300,6 +311,15 @@ class RemoteSyncWebDAVController extends BaseController {
         } catch (e) {
           Log.e('同步哔哩哔哩账号失败：$e', StackTrace.current);
         }
+      } else if (file.name == _userDouyuAccountJsonName &&
+          isSyncDouyuAccount.value) {
+        try {
+          var cookie = jsonData['cookie'];
+          DouyuAccountService.instance.setCookie(cookie);
+          Log.i('已同步斗鱼账号');
+        } catch (e) {
+          Log.e('同步斗鱼账号失败：$e', StackTrace.current);
+        }
       } else if (file.name == _userSettingsJsonName) {
         try {
           await LocalStorageService.instance.settingsBox.clear();
@@ -352,5 +372,9 @@ class RemoteSyncWebDAVController extends BaseController {
 
   void changeIsSyncBilibiliAccount() {
     isSyncBilibiliAccount.value = !isSyncBilibiliAccount.value;
+  }
+
+  void changeIsSyncDouyuAccount() {
+    isSyncDouyuAccount.value = !isSyncDouyuAccount.value;
   }
 }

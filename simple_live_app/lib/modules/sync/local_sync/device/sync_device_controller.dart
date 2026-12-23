@@ -9,6 +9,7 @@ import 'package:simple_live_app/models/sync_client_info_model.dart';
 import 'package:simple_live_app/requests/sync_client_request.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
 import 'package:simple_live_app/services/db_service.dart';
+import 'package:simple_live_app/services/douyu_account_service.dart';
 import 'package:simple_live_app/services/sync_service.dart';
 
 class SyncDeviceController extends BaseController {
@@ -90,6 +91,25 @@ class SyncDeviceController extends BaseController {
       await request.syncBiliAccount(
           client, BiliBiliAccountService.instance.cookie);
       SmartDialog.showToast("已同步哔哩哔哩账号");
+    } catch (e) {
+      SmartDialog.showToast("同步失败:$e");
+      Log.logPrint(e);
+    } finally {
+      SmartDialog.dismiss();
+    }
+  }
+
+  void syncDouyuAccount() async {
+    try {
+      if (!DouyuAccountService.instance.hasCookie.value) {
+        SmartDialog.showToast("未配置斗鱼 Cookie");
+        return;
+      }
+      SmartDialog.showLoading(msg: "同步中...");
+
+      await request.syncDouyuAccount(
+          client, DouyuAccountService.instance.cookie);
+      SmartDialog.showToast("已同步斗鱼账号");
     } catch (e) {
       SmartDialog.showToast("同步失败:$e");
       Log.logPrint(e);

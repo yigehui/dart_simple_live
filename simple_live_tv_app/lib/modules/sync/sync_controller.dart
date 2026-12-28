@@ -12,6 +12,7 @@ import 'package:simple_live_tv_app/models/db/follow_user.dart';
 import 'package:simple_live_tv_app/models/db/history.dart';
 import 'package:simple_live_tv_app/services/bilibili_account_service.dart';
 import 'package:simple_live_tv_app/services/db_service.dart';
+import 'package:simple_live_tv_app/services/douyu_account_service.dart';
 import 'package:simple_live_tv_app/services/signalr_service.dart';
 
 class SyncController extends BaseController {
@@ -164,9 +165,21 @@ class SyncController extends BaseController {
     try {
       var jsonBody = json.decode(data);
       var cookie = jsonBody['cookie'];
-      BiliBiliAccountService.instance.setCookie(cookie);
-      BiliBiliAccountService.instance.loadUserInfo();
-      SmartDialog.showToast('已同步哔哩哔哩账号');
+      if (cookie is String && cookie.isNotEmpty) {
+        BiliBiliAccountService.instance.setCookie(cookie);
+        BiliBiliAccountService.instance.loadUserInfo();
+      }
+      var douyuCookie = jsonBody['douyuCookie'];
+      if (douyuCookie is String) {
+        DouyuAccountService.instance.setCookie(douyuCookie);
+      }
+      if (cookie is String && cookie.isNotEmpty && douyuCookie is String) {
+        SmartDialog.showToast('已同步哔哩哔哩和斗鱼账号');
+      } else if (douyuCookie is String) {
+        SmartDialog.showToast('已同步斗鱼账号');
+      } else {
+        SmartDialog.showToast('已同步哔哩哔哩账号');
+      }
     } catch (e) {
       SmartDialog.showToast("同步失败:$e");
       Log.logPrint(e);

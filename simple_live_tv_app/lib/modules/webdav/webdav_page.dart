@@ -7,6 +7,7 @@ import 'package:simple_live_tv_app/modules/webdav/webdav_controller.dart';
 import 'package:simple_live_tv_app/services/webdav_sync_service.dart';
 import 'package:simple_live_tv_app/widgets/app_scaffold.dart';
 import 'package:simple_live_tv_app/widgets/button/highlight_button.dart';
+import 'package:simple_live_tv_app/widgets/button/highlight_list_tile.dart';
 
 class WebDavPage extends GetView<WebDavController> {
   const WebDavPage({super.key});
@@ -43,27 +44,41 @@ class WebDavPage extends GetView<WebDavController> {
             child: ListView(
               padding: AppStyle.edgeInsetsA48,
               children: [
-                _buildField(
-                  controller.uriController,
-                  controller.uriFocusNode,
-                  "WebDAV 地址",
-                  "https://dav.example.com/dav",
-                  autofocus: controller.uriController.text.isEmpty,
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller.uriController,
+                  builder: (context, value, child) => HighlightListTile(
+                    focusNode: controller.uriFocusNode,
+                    autofocus: true,
+                    title: "WebDAV 地址",
+                    subtitle: value.text.isEmpty
+                        ? "未设置，点击输入"
+                        : value.text,
+                    onTap: controller.editUri,
+                  ),
                 ),
                 AppStyle.vGap16,
-                _buildField(
-                  controller.userController,
-                  controller.userFocusNode,
-                  "用户名",
-                  "WebDAV 用户名",
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller.userController,
+                  builder: (context, value, child) => HighlightListTile(
+                    focusNode: controller.userFocusNode,
+                    title: "用户名",
+                    subtitle: value.text.isEmpty
+                        ? "未设置，点击输入"
+                        : value.text,
+                    onTap: controller.editUser,
+                  ),
                 ),
                 AppStyle.vGap16,
-                _buildField(
-                  controller.passwordController,
-                  controller.passwordFocusNode,
-                  "密码",
-                  "WebDAV 密码",
-                  obscure: true,
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: controller.passwordController,
+                  builder: (context, value, child) => HighlightListTile(
+                    focusNode: controller.passwordFocusNode,
+                    title: "密码",
+                    subtitle: value.text.isEmpty
+                        ? "未设置，点击输入"
+                        : "已设置，点击修改",
+                    onTap: controller.editPassword,
+                  ),
                 ),
                 AppStyle.vGap24,
                 Obx(
@@ -127,47 +142,6 @@ class WebDavPage extends GetView<WebDavController> {
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildField(
-    TextEditingController controller,
-    AppFocusNode focusNode,
-    String label,
-    String hint, {
-    bool obscure = false,
-    bool autofocus = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: AppStyle.textStyleWhite.copyWith(fontSize: 24.w),
-        ),
-        SizedBox(height: 8.w),
-        TextField(
-          controller: controller,
-          focusNode: focusNode,
-          obscureText: obscure,
-          autofocus: autofocus,
-          style: TextStyle(color: Colors.white, fontSize: 24.w),
-          decoration: InputDecoration(
-            hintText: hint,
-            hintStyle: const TextStyle(color: Colors.white38),
-            filled: true,
-            fillColor: Colors.white10,
-            contentPadding: EdgeInsets.symmetric(
-              horizontal: 16.w,
-              vertical: 12.w,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: AppStyle.radius12,
-              borderSide: BorderSide(color: Colors.white24),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_tv_app/app/app_focus_node.dart';
@@ -27,6 +28,101 @@ class WebDavController extends BaseController {
     if (service.configured.value) {
       service.restoreConnection();
     }
+  }
+
+  Future<void> editUri() async {
+    final value = await _editText(
+      "WebDAV 地址",
+      uriController.text,
+      hint: "https://dav.example.com/dav",
+    );
+    if (value != null) {
+      uriController.text = value;
+    }
+  }
+
+  Future<void> editUser() async {
+    final value = await _editText(
+      "用户名",
+      userController.text,
+      hint: "WebDAV 用户名",
+    );
+    if (value != null) {
+      userController.text = value;
+    }
+  }
+
+  Future<void> editPassword() async {
+    final value = await _editText(
+      "密码",
+      passwordController.text,
+      hint: "WebDAV 密码",
+      obscure: true,
+    );
+    if (value != null) {
+      passwordController.text = value;
+    }
+  }
+
+  Future<String?> _editText(
+    String title,
+    String initialValue, {
+    String? hint,
+    bool obscure = false,
+  }) {
+    final textController = TextEditingController(text: initialValue);
+    return Get.dialog<String>(
+      AlertDialog(
+        backgroundColor: Get.theme.cardColor,
+        surfaceTintColor: Colors.transparent,
+        title: Text(title, style: const TextStyle(color: Colors.white)),
+        content: SizedBox(
+          width: 800,
+          child: Shortcuts(
+            shortcuts: const {
+              SingleActivator(LogicalKeyboardKey.arrowDown):
+                  NextFocusIntent(),
+            },
+            child: TextField(
+              controller: textController,
+              autofocus: true,
+              obscureText: obscure,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(color: Colors.white, fontSize: 24),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: const TextStyle(color: Colors.white38),
+                filled: true,
+                fillColor: Colors.white10,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Colors.white24),
+                ),
+              ),
+              onSubmitted: (value) => Get.back(result: value),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text(
+              "取消",
+              style: TextStyle(color: Colors.white70),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: textController.text),
+            child: const Text(
+              "确定",
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ).whenComplete(() {
+      textController.dispose();
+    });
   }
 
   Future<void> save() async {

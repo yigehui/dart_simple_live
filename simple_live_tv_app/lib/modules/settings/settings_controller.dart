@@ -5,6 +5,7 @@ import 'package:simple_live_tv_app/app/app_focus_node.dart';
 import 'package:simple_live_tv_app/app/controller/base_controller.dart';
 import 'package:simple_live_tv_app/app/utils.dart';
 import 'package:simple_live_tv_app/routes/app_navigation.dart';
+import 'package:simple_live_tv_app/routes/route_path.dart';
 import 'package:simple_live_tv_app/services/bilibili_account_service.dart';
 import 'package:simple_live_tv_app/services/douyu_account_service.dart';
 
@@ -55,6 +56,7 @@ class SettingsController extends BaseController
 
   var bilibiliFoucsNode = AppFocusNode();
   var douyuFoucsNode = AppFocusNode();
+  var webdavFocusNode = AppFocusNode();
   var versionFocusNode = AppFocusNode();
   void bilibiliTap() async {
     if (BiliBiliAccountService.instance.logined.value) {
@@ -114,6 +116,10 @@ class SettingsController extends BaseController
     }
     DouyuAccountService.instance.setCookie(cookie);
     SmartDialog.showToast("斗鱼 Cookie 已保存，重新进入直播间后生效");
+  }
+
+  void webdavTap() {
+    Get.toNamed(RoutePath.kWebDav);
   }
 
 }

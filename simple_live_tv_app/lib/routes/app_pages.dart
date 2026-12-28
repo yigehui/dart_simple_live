@@ -25,6 +25,8 @@ import 'package:simple_live_tv_app/modules/settings/settings_controller.dart';
 import 'package:simple_live_tv_app/modules/settings/settings_page.dart';
 import 'package:simple_live_tv_app/modules/sync/sync_controller.dart';
 import 'package:simple_live_tv_app/modules/sync/sync_page.dart';
+import 'package:simple_live_tv_app/modules/webdav/webdav_controller.dart';
+import 'package:simple_live_tv_app/modules/webdav/webdav_page.dart';
 
 import 'route_path.dart';
 
@@ -49,6 +51,13 @@ class AppPages {
       page: () => const SyncPage(),
       bindings: [
         BindingsBuilder.put(() => SyncController()),
+      ],
+    ),
+    GetPage(
+      name: RoutePath.kWebDav,
+      page: () => const WebDavPage(),
+      bindings: [
+        BindingsBuilder.put(() => WebDavController()),
       ],
     ),
 

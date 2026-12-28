@@ -9,6 +9,7 @@ import 'package:simple_live_tv_app/app/utils.dart';
 import 'package:simple_live_tv_app/modules/settings/settings_controller.dart';
 import 'package:simple_live_tv_app/services/bilibili_account_service.dart';
 import 'package:simple_live_tv_app/services/douyu_account_service.dart';
+import 'package:simple_live_tv_app/services/webdav_sync_service.dart';
 import 'package:simple_live_tv_app/services/follow_user_service.dart';
 import 'package:simple_live_tv_app/widgets/app_scaffold.dart';
 import 'package:simple_live_tv_app/widgets/button/highlight_button.dart';
@@ -476,6 +477,22 @@ class SettingsPage extends GetView<SettingsController> {
           onTap: () {
             SmartDialog.showToast("无需登录抖音，您可以直接观看直播");
           },
+        ),
+        AppStyle.vGap24,
+        Obx(
+          () => HighlightListTile(
+            focusNode: controller.webdavFocusNode,
+            title: "WebDAV 同步",
+            subtitle: WebDavSyncService.instance.configured.value
+                ? "已配置${WebDavSyncService.instance.connected.value ? "，已连接" : "，未连接"}"
+                : "未配置，点击设置",
+            leading: Icon(
+              Icons.cloud_outlined,
+              size: 64.w,
+              color: Colors.white,
+            ),
+            onTap: controller.webdavTap,
+          ),
         )
       ],
     );

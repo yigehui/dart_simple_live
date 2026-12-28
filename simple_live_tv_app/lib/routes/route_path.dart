@@ -9,6 +9,9 @@ class RoutePath {
   /// 数据同步
   static const kSync = "/sync";
 
+  /// WebDAV 同步
+  static const kWebDav = "/webdav";
+
   /// 搜索房间
   static const kSearchRoom = "/search/room";
 

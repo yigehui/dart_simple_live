@@ -24,6 +24,7 @@ class WebDavSyncService extends GetxService {
   static const String blockedWordFile = 'SimpleLive_blocked_word.json';
   static const String bilibiliAccountFile = 'SimpleLive_bilibili_account.json';
   static const String douyuAccountFile = 'SimpleLive_douyu_account.json';
+  static const String settingsFile = 'SimpleLive_Settings.json';
 
   final Set<String> _supportedFiles = {
     followsFile,
@@ -213,6 +214,8 @@ class WebDavSyncService extends GetxService {
     }
     final data = await _davClient!.recovery();
     final archive = ZipDecoder().decodeBytes(data);
+    var douyuAccountApplied = false;
+    String? settingsDouyuCookie;
     for (final file in archive) {
       if (!file.isFile || !file.name.endsWith('.json')) {
         continue;
@@ -253,13 +256,23 @@ class WebDavSyncService extends GetxService {
           }
         } else if (file.name == douyuAccountFile && jsonData is Map) {
           final cookie = jsonData['cookie'];
-          if (cookie is String) {
+          if (cookie is String && cookie.trim().isNotEmpty) {
             DouyuAccountService.instance.setCookie(cookie);
+            douyuAccountApplied = true;
+          }
+        } else if (file.name == settingsFile && jsonData is Map) {
+          final cookie = jsonData['DouyuCookie'];
+          if (cookie is String && cookie.trim().isNotEmpty) {
+            settingsDouyuCookie = cookie;
           }
         }
       } catch (e) {
         Log.e('WebDAV 恢复 ${file.name} 失败：$e', StackTrace.current);
       }
+    }
+    if (!douyuAccountApplied && settingsDouyuCookie != null) {
+      // 兼容旧版 Android 备份：斗鱼 Cookie 仍保存在 Settings 的 DouyuCookie 中。
+      DouyuAccountService.instance.setCookie(settingsDouyuCookie);
     }
     final now = DateTime.now();
     lastRecoverTime.value = Utils.parseTime(now);

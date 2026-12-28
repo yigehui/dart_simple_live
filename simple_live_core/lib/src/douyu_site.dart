@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
 import 'package:simple_live_core/src/common/core_log.dart';
 import 'package:simple_live_core/src/common/http_client.dart';
 import 'package:simple_live_core/src/danmaku/douyu_danmaku.dart';
@@ -27,12 +28,16 @@ class DouyuSite implements LiveSite {
   @override
   String name = "斗鱼直播";
 
-  /// 用户设置的斗鱼 Cookie。留空时使用游客身份，播放地址约 5 分钟过期。
+  /// 用户设置的斗鱼 Cookie。留空时使用移动端 getStreamUrl 免登录线路，配置后使用 Cookie 的 getH5PlayV1。
   String cookie = "";
 
   static const String _did = "10000000000000000000000000001501";
   static const String _apiDouyuEnc =
       "https://www.douyu.com/wgapi/livenc/liveweb/websec/getEncryption";
+  static const String _apiMobileStream =
+      "https://m.douyu.com/hgapi/livenc/room/getStreamUrl";
+  static const String _uaMobile =
+      "Mozilla/5.0 (Linux; Android 17; 25102RKBEC Build/CP2A.260605.016) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/150.0.7871.181 Mobile Safari/537.36";
   static Map<String, dynamic> _encKey = {};
 
   Map<String, String> _requestHeaders(String roomId, {String? cookieValue}) {
@@ -53,6 +58,45 @@ class DouyuSite implements LiveSite {
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36 Edg/114.0.1823.43",
       "cookie": effectiveCookie,
     };
+  }
+
+  Map<String, String> _mobileRequestHeaders() {
+    return {
+      "accept": "*/*",
+      "accept-language": "zh-CN,zh;q=0.9,en;q=0.8",
+      "origin": "https://m.douyu.com",
+      "referer": "https://m.douyu.com/",
+      "user-agent": _uaMobile,
+      "cookie": "dy_did=$_did; m_did=$_did",
+    };
+  }
+
+  Future<bool> _flvVariantOk(String url) async {
+    try {
+      final response = await HttpClient.instance.dio.get<ResponseBody>(
+        url,
+        options: Options(
+          responseType: ResponseType.stream,
+          receiveTimeout: const Duration(seconds: 10),
+          headers: {
+            "user-agent": _uaMobile,
+            "referer": "https://m.douyu.com/",
+          },
+        ),
+      );
+      final body = response.data;
+      if (response.statusCode != 200 || body == null) {
+        return false;
+      }
+      final head =
+          await body.stream.first.timeout(const Duration(seconds: 10));
+      return head.length >= 3 &&
+          head[0] == 0x46 &&
+          head[1] == 0x4C &&
+          head[2] == 0x56;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _encKeyUpdate({String? cookieValue}) async {
@@ -209,6 +253,16 @@ class DouyuSite implements LiveSite {
   Future<List<LivePlayQuality>> getPlayQualites({
     required LiveRoomDetail detail,
   }) async {
+    final sign = detail.data?.toString() ?? "";
+    if (cookie.trim().isEmpty && sign.isNotEmpty) {
+      return [
+        LivePlayQuality(
+          quality: "默认",
+          data: DouyuPlayData(-1, const [], useMobileRoute: true),
+        ),
+      ];
+    }
+
     List<LivePlayQuality> qualities = [];
     var result = await _postPlay(roomId: detail.roomId);
     if (result["error"] != 0 && cookie.trim().isNotEmpty) {
@@ -260,6 +314,26 @@ class DouyuSite implements LiveSite {
     var args = detail.data.toString();
     var data = quality.data as DouyuPlayData;
 
+    if (data.useMobileRoute) {
+      try {
+        var url = await getMobilePlayUrl(detail.roomId, args);
+        if (url.isNotEmpty) {
+          return LivePlayUrl(urls: [normalizePlayUrl(url)]);
+        }
+      } catch (e) {
+        CoreLog.w("斗鱼移动端线路获取播放地址失败: $e");
+      }
+      try {
+        var url = await getPlayUrl(detail.roomId, args, -1, "hw-h5");
+        if (url.isNotEmpty) {
+          return LivePlayUrl(urls: [normalizePlayUrl(url)]);
+        }
+      } catch (e) {
+        CoreLog.w("斗鱼游客备用线路获取播放地址失败: $e");
+      }
+      return LivePlayUrl(urls: []);
+    }
+
     List<String> urls = [];
     for (var item in data.cdns) {
       try {
@@ -310,6 +384,31 @@ class DouyuSite implements LiveSite {
       rtmpLive = rtmpLive.substring(1);
     }
     return "$rtmpUrl/${HtmlUnescape().convert(rtmpLive)}";
+  }
+
+  Future<String> getMobilePlayUrl(String roomId, String args) async {
+    final result = await HttpClient.instance.postJson(
+      _apiMobileStream,
+      data: "$args&ver=238110521&rid=$roomId&rate=-1",
+      header: _mobileRequestHeaders(),
+      formUrlEncoded: true,
+    );
+    final map = Map<String, dynamic>.from(result as Map);
+    if (map["error"] != 0) {
+      throw Exception("获取斗鱼移动端播放地址失败: ${map["msg"]}");
+    }
+    var url = (map["data"]?["url"] ?? "").toString();
+    if (url.isEmpty) {
+      throw Exception("斗鱼移动端未返回播放地址");
+    }
+    url = url.replaceFirst("http://", "https://");
+    if (url.contains(".m3u8")) {
+      final flvUrl = url.replaceFirst(".m3u8", ".flv");
+      if (await _flvVariantOk(flvUrl)) {
+        return flvUrl;
+      }
+    }
+    return url;
   }
 
   @override
@@ -533,5 +632,7 @@ class DouyuSite implements LiveSite {
 class DouyuPlayData {
   final int rate;
   final List<String> cdns;
-  DouyuPlayData(this.rate, this.cdns);
+  final bool useMobileRoute;
+
+  DouyuPlayData(this.rate, this.cdns, {this.useMobileRoute = false});
 }

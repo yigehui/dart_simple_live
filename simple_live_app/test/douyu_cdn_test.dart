@@ -18,6 +18,11 @@ class _FakeDouyuSite extends DouyuSite {
     }
     return "https://$cdn.example.com/live.flv?expire=300&fcdn=ws";
   }
+
+  @override
+  Future<String> getMobilePlayUrl(String roomId, String args) async {
+    return "https://mobile.example.com/live.flv?expire=300&fcdn=ws";
+  }
 }
 
 LiveRoomDetail _detail() => LiveRoomDetail(
@@ -55,6 +60,19 @@ void main() {
     final result = await site.getPlayUrls(detail: _detail(), quality: quality);
 
     expect(result.urls, isEmpty);
+  });
+
+  test("斗鱼无 Cookie 默认使用移动端线路", () async {
+    final site = _FakeDouyuSite({});
+    final quality = LivePlayQuality(
+      quality: "默认",
+      data: DouyuPlayData(-1, const [], useMobileRoute: true),
+    );
+
+    final result = await site.getPlayUrls(detail: _detail(), quality: quality);
+
+    expect(result.urls, hasLength(1));
+    expect(result.urls.single, contains("mobile.example.com"));
   });
 
   test("斗鱼 ws 线路 expire=300 时追加 expire=0", () {

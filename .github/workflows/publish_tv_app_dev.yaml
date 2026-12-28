@@ -1,6 +1,7 @@
 name: app-build-action
-#推送Tag时触发
+#推送Tag或手动触发
 on:
+    workflow_dispatch:
     push:
         tags:
             - "dev_tv_v*"
@@ -13,7 +14,7 @@ env:
 
 jobs:
     build-tv:
-        runs-on: macos-15-intel
+        runs-on: ubuntu-latest
         permissions:
             contents: write
         steps:

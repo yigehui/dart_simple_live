@@ -23,6 +23,7 @@ class SiteSortController extends BaseController {
     final item = list.removeAt(index);
     list.insert(index - 1, item);
     AppSettingsController.instance.setSiteSort(list);
+    upFocusNodes[index - 1].requestFocus();
   }
 
   void moveDown(int index) {
@@ -34,11 +35,13 @@ class SiteSortController extends BaseController {
     final item = list.removeAt(index);
     list.insert(index + 1, item);
     AppSettingsController.instance.setSiteSort(list);
+    downFocusNodes[index + 1].requestFocus();
   }
 
   void reset() {
     AppSettingsController.instance
         .setSiteSort(Sites.allSites.keys.toList());
+    upFocusNodes.first.requestFocus();
     SmartDialog.showToast("已恢复默认排序");
   }
 }

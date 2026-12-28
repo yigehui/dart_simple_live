@@ -31,7 +31,19 @@ class DAVClient {
   Future<bool> _ping() async {
     try {
       await client.ping();
-      return true;
+      final resp = await client.c.req(
+        client,
+        'PROPFIND',
+        '/',
+        data:
+            '<?xml version="1.0" encoding="utf-8" ?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>',
+        optionsHandler: (options) {
+          options.headers?['depth'] = '0';
+          options.headers?['content-type'] = 'application/xml;charset=UTF-8';
+          options.headers?['accept'] = 'application/xml,text/xml';
+        },
+      );
+      return resp.statusCode == 200 || resp.statusCode == 207;
     } catch (_) {
       return false;
     }

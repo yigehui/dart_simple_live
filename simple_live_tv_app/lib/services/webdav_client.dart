@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:webdav_client/webdav_client.dart';
 
 class DAVClient {
@@ -17,9 +18,9 @@ class DAVClient {
       user: webDAVUser,
       password: webDAVPassword,
     );
+    // 不设置全局 Content-Type，避免部分 WebDAV 服务把 GET 判成 Bad Request。
     client.setHeaders({
       'accept-charset': 'utf-8',
-      'Content-Type': 'text/xml',
     });
     client.setConnectTimeout(8000);
     client.setSendTimeout(8000);
@@ -40,13 +41,42 @@ class DAVClient {
   String get backupFile => "$root/backup.zip";
 
   Future<bool> backup(Uint8List data) async {
-    await client.mkdir(root);
-    await client.write(backupFile, data);
+    try {
+      await client.mkdir(root);
+    } catch (_) {
+      // 目录已存在时部分服务会返回 400/405，继续尝试 PUT。
+    }
+    final resp = await client.c.req(
+      client,
+      'PUT',
+      backupFile,
+      data: Stream.fromIterable(data.map((e) => [e])),
+      optionsHandler: (options) {
+        options.headers?['content-type'] = 'application/zip';
+        options.headers?['content-length'] = data.length;
+      },
+    );
+    final status = resp.statusCode;
+    if (status != 200 && status != 201 && status != 204) {
+      throw Exception('WebDAV 上传失败：$status ${resp.statusMessage ?? ''}');
+    }
     return true;
   }
 
   Future<List<int>> recovery() async {
-    await client.mkdir(root);
-    return await client.read(backupFile);
+    final resp = await client.c.req<List<int>>(
+      client,
+      'GET',
+      backupFile,
+      optionsHandler: (options) {
+        options.responseType = ResponseType.bytes;
+        options.followRedirects = true;
+        options.headers?['accept'] = '*/*';
+      },
+    );
+    if (resp.statusCode != 200) {
+      throw Exception('WebDAV 读取失败：${resp.statusCode} ${resp.statusMessage ?? ''}');
+    }
+    return resp.data ?? <int>[];
   }
 }

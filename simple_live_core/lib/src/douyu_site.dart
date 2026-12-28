@@ -255,12 +255,41 @@ class DouyuSite implements LiveSite {
   }) async {
     final sign = detail.data?.toString() ?? "";
     if (cookie.trim().isEmpty && sign.isNotEmpty) {
-      return [
+      final fallback = [
         LivePlayQuality(
           quality: "默认",
           data: DouyuPlayData(-1, const [], useMobileRoute: true),
         ),
       ];
+      try {
+        final result = await _postMobileStream(detail.roomId, sign);
+        final settings = result["data"]?["settings"];
+        if (settings is List && settings.isNotEmpty) {
+          final qualities = <LivePlayQuality>[];
+          for (final item in settings) {
+            if (item is! Map) continue;
+            final rate = int.tryParse(item["rate"]?.toString() ?? "");
+            if (rate == null) continue;
+            if (qualities.any(
+              (e) => (e.data as DouyuPlayData).rate == rate,
+            )) {
+              continue;
+            }
+            qualities.add(
+              LivePlayQuality(
+                quality: item["name"]?.toString() ?? "清晰度$rate",
+                data: DouyuPlayData(rate, const [], useMobileRoute: true),
+              ),
+            );
+          }
+          if (qualities.isNotEmpty) {
+            return qualities;
+          }
+        }
+      } catch (e) {
+        CoreLog.w("斗鱼移动端获取清晰度失败: $e");
+      }
+      return fallback;
     }
 
     List<LivePlayQuality> qualities = [];
@@ -316,7 +345,11 @@ class DouyuSite implements LiveSite {
 
     if (data.useMobileRoute) {
       try {
-        var url = await getMobilePlayUrl(detail.roomId, args);
+        var url = await getMobilePlayUrl(
+          detail.roomId,
+          args,
+          rate: data.rate,
+        );
         if (url.isNotEmpty) {
           return LivePlayUrl(urls: [normalizePlayUrl(url)]);
         }
@@ -386,10 +419,14 @@ class DouyuSite implements LiveSite {
     return "$rtmpUrl/${HtmlUnescape().convert(rtmpLive)}";
   }
 
-  Future<String> getMobilePlayUrl(String roomId, String args) async {
+  Future<Map<String, dynamic>> _postMobileStream(
+    String roomId,
+    String args, {
+    int rate = -1,
+  }) async {
     final result = await HttpClient.instance.postJson(
       _apiMobileStream,
-      data: "$args&ver=238110521&rid=$roomId&rate=-1",
+      data: "$args&ver=238110521&rid=$roomId&rate=$rate",
       header: _mobileRequestHeaders(),
       formUrlEncoded: true,
     );
@@ -397,6 +434,15 @@ class DouyuSite implements LiveSite {
     if (map["error"] != 0) {
       throw Exception("获取斗鱼移动端播放地址失败: ${map["msg"]}");
     }
+    return map;
+  }
+
+  Future<String> getMobilePlayUrl(
+    String roomId,
+    String args, {
+    int rate = -1,
+  }) async {
+    final map = await _postMobileStream(roomId, args, rate: rate);
     var url = (map["data"]?["url"] ?? "").toString();
     if (url.isEmpty) {
       throw Exception("斗鱼移动端未返回播放地址");

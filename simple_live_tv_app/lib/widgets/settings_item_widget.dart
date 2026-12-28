@@ -30,21 +30,25 @@ class SettingsItemWidget extends StatelessWidget {
       borderRadius: AppStyle.radius16,
       onLeftKey: () {
         if (items.isEmpty) return KeyEventResult.handled;
-        if (items.keys.first == value) {
-          onChanged(items.keys.last);
+        final keys = items.keys.toList();
+        final index = keys.indexOf(value);
+        if (index < 0) return KeyEventResult.handled;
+        if (index == 0) {
+          onChanged(keys.last);
         } else {
-          onChanged(
-              items.keys.elementAt(items.keys.toList().indexOf(value) - 1));
+          onChanged(keys[index - 1]);
         }
         return KeyEventResult.handled;
       },
       onRightKey: () {
         if (items.isEmpty) return KeyEventResult.handled;
-        if (items.keys.last == value) {
-          onChanged(items.keys.first);
+        final keys = items.keys.toList();
+        final index = keys.indexOf(value);
+        if (index < 0) return KeyEventResult.handled;
+        if (index == keys.length - 1) {
+          onChanged(keys.first);
         } else {
-          onChanged(
-              items.keys.elementAt(items.keys.toList().indexOf(value) + 1));
+          onChanged(keys[index + 1]);
         }
         return KeyEventResult.handled;
       },

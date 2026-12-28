@@ -45,7 +45,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   RxList<LivePlayQuality> qualites = RxList<LivePlayQuality>();
 
   /// 当前清晰度
-  var currentQuality = -1;
+  var currentQuality = (-1).obs;
   var currentQualityInfo = "".obs;
 
   /// 线路数据
@@ -54,7 +54,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   Map<String, String>? playHeaders;
 
   /// 当前线路
-  var currentLineIndex = -1;
+  var currentLineIndex = (-1).obs;
   var currentLineInfo = "".obs;
 
   /// 是否处于后台
@@ -170,7 +170,7 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
   /// 初始化播放器
   void getPlayQualites() async {
     qualites.clear();
-    currentQuality = -1;
+    currentQuality.value = -1;
     try {
       var playQualites =
           await site.liveSite.getPlayQualites(detail: detail.value!);
@@ -183,14 +183,14 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       var qualityLevel = AppSettingsController.instance.qualityLevel.value;
       if (qualityLevel == 2) {
         //最高
-        currentQuality = 0;
+        currentQuality.value = 0;
       } else if (qualityLevel == 0) {
         //最低
-        currentQuality = playQualites.length - 1;
+        currentQuality.value = playQualites.length - 1;
       } else {
         //中间值
         int middle = (playQualites.length / 2).floor();
-        currentQuality = middle;
+        currentQuality.value = middle;
       }
 
       getPlayUrl();
@@ -202,44 +202,46 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
 
   void getPlayUrl() async {
     playUrls.clear();
-    currentQualityInfo.value = qualites[currentQuality].quality;
+    currentQualityInfo.value = qualites[currentQuality.value].quality;
     currentLineInfo.value = "";
-    currentLineIndex = -1;
-    var playUrl = await site.liveSite
-        .getPlayUrls(detail: detail.value!, quality: qualites[currentQuality]);
+    currentLineIndex.value = -1;
+    var playUrl = await site.liveSite.getPlayUrls(
+      detail: detail.value!,
+      quality: qualites[currentQuality.value],
+    );
     if (playUrl.urls.isEmpty) {
       SmartDialog.showToast("无法读取播放地址");
       return;
     }
     playUrls.value = playUrl.urls;
     playHeaders = playUrl.headers;
-    currentLineIndex = 0;
-    currentLineInfo.value = "线路${currentLineIndex + 1}";
+    currentLineIndex.value = 0;
+    currentLineInfo.value = "线路${currentLineIndex.value + 1}";
     //重置错误次数
     mediaErrorRetryCount = 0;
     setPlayer();
   }
 
   void changePlayLine(int index) {
-    currentLineIndex = index;
+    currentLineIndex.value = index;
     //重置错误次数
     mediaErrorRetryCount = 0;
     setPlayer();
   }
 
   void setPlayer() async {
-    currentLineInfo.value = "线路${currentLineIndex + 1}";
+    currentLineInfo.value = "线路${currentLineIndex.value + 1}";
     errorMsg.value = "";
     // 初始化播放器并设置 ao 参数
     await initializePlayer();
     player.open(
       Media(
-        playUrls[currentLineIndex],
+        playUrls[currentLineIndex.value],
         httpHeaders: playHeaders,
       ),
     );
 
-    Log.d("播放链接\r\n：${playUrls[currentLineIndex]}");
+    Log.d("播放链接\r\n：${playUrls[currentLineIndex.value]}");
   }
 
   @override
@@ -258,10 +260,10 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
 
     Log.d("播放结束");
     // 遍历线路，如果全部链接都断开就是直播结束了
-    if (playUrls.length - 1 == currentLineIndex) {
+    if (playUrls.length - 1 == currentLineIndex.value) {
       liveStatus.value = false;
     } else {
-      changePlayLine(currentLineIndex + 1);
+      changePlayLine(currentLineIndex.value + 1);
 
       //setPlayer();
     }
@@ -282,13 +284,13 @@ class LiveRoomController extends PlayerController with WidgetsBindingObserver {
       return;
     }
 
-    if (playUrls.length - 1 == currentLineIndex) {
+    if (playUrls.length - 1 == currentLineIndex.value) {
       errorMsg.value = "播放失败";
       SmartDialog.showToast("播放失败:$error");
     } else {
       //currentLineIndex += 1;
       //setPlayer();
-      changePlayLine(currentLineIndex + 1);
+      changePlayLine(currentLineIndex.value + 1);
     }
   }
 

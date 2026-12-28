@@ -40,9 +40,15 @@ class SyncController extends BaseController {
 
   void connect() async {
     listenSignalR();
-    await signalR.connect();
-    if (signalR.state == SignalRConnectionState.connected) {
-      createRoom();
+    try {
+      await signalR.connect();
+      if (signalR.state == SignalRConnectionState.connected) {
+        createRoom();
+      }
+    } catch (e) {
+      SmartDialog.showToast("连接同步服务器失败");
+      Log.logPrint(e);
+      Get.back();
     }
   }
 

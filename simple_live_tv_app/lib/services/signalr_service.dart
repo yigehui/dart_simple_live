@@ -1,5 +1,7 @@
 import 'dart:async';
-import 'package:signalr_netcore/signalr_client.dart';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:simple_live_tv_app/app/log.dart';
 import 'package:simple_live_tv_app/app/utils.dart';
 
@@ -10,7 +12,7 @@ enum SignalRConnectionState {
 }
 
 class SignalRService {
-  static const String kUrl = "https://sync1.nsapps.cn/sync";
+  static const String kUrl = "wss://june6699.top/sync";
 
   SignalRConnectionState state = SignalRConnectionState.connecting;
 
@@ -48,74 +50,213 @@ class SignalRService {
   Stream<List<RoomUser>> get onRoomUserUpdatedStream =>
       _onRoomUserUpdatedStreamController.stream;
 
-  HubConnection? hubConnection;
+  WebSocket? _socket;
+  Timer? _heartbeatTimer;
+  int _requestCounter = 0;
+  String? _connectionId;
+  String? get connectionId => _connectionId;
+  final Map<String, Completer<Map<String, dynamic>>> _pending = {};
+
   Future<void> connect() async {
-    hubConnection = HubConnectionBuilder().withUrl(kUrl).build();
-    hubConnection!.onclose(({Exception? error}) {
-      state = SignalRConnectionState.disconnected;
-      _stateStreamController.add(state);
-    });
-    hubConnection!.onreconnected(({String? connectionId}) {
-      Log.d("reconnected: $connectionId");
+    await _socket?.close();
+    _socket = null;
+    state = SignalRConnectionState.connecting;
+    _stateStreamController.add(state);
+    try {
+      final socket =
+          await WebSocket.connect(kUrl).timeout(const Duration(seconds: 10));
+      _socket = socket;
+      socket.listen(
+        _handleMessage,
+        onDone: () {
+          if (identical(_socket, socket)) {
+            _handleClosed();
+          }
+        },
+        onError: (_) {
+          if (identical(_socket, socket)) {
+            _handleClosed();
+          }
+        },
+      );
+      _heartbeatTimer?.cancel();
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        _sendRaw({
+          'type': 'ping',
+          'requestId': _nextRequestId(),
+        });
+      });
       state = SignalRConnectionState.connected;
       _stateStreamController.add(state);
-    });
-    await hubConnection!.start();
-    state = SignalRConnectionState.connected;
-    _stateStreamController.add(state);
-    _listen();
+    } catch (e) {
+      _socket = null;
+      state = SignalRConnectionState.disconnected;
+      _stateStreamController.add(state);
+      rethrow;
+    }
   }
 
-  void _listen() {
-    hubConnection?.on("onFavoriteReceived", (args) {
-      _onFavoriteStreamController.add((args![0] as bool, args[1] as String));
-    });
-    hubConnection?.on("onHistoryReceived", (args) {
-      _onHistoryStreamController.add((args![0] as bool, args[1] as String));
-    });
-    hubConnection?.on("onShieldWordReceived", (args) {
-      _onShieldWordStreamController.add((args![0] as bool, args[1] as String));
-    });
-    hubConnection?.on("onBiliAccountReceived", (args) {
-      _onBiliAccountStreamController.add((args![0] as bool, args[1] as String));
-    });
-    hubConnection?.on("onRoomDestroyed", (args) {
-      _onRoomDestroyedStreamController.add(args![0].toString());
-    });
-    hubConnection?.on("onUserUpdated", (args) {
-      var list = (args![0] as List).map((e) => RoomUser.fromObject(e)).toList();
-      _onRoomUserUpdatedStreamController.add(list);
-    });
+  void _handleClosed() {
+    _socket = null;
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    _connectionId = null;
+    state = SignalRConnectionState.disconnected;
+    _stateStreamController.add(state);
+    for (final completer in _pending.values) {
+      if (!completer.isCompleted) {
+        completer.complete({'type': 'error', 'message': '连接已断开'});
+      }
+    }
+    _pending.clear();
+  }
+
+  void _handleMessage(dynamic event) {
+    if (event is! String) return;
+    Map<String, dynamic> data;
+    try {
+      data = json.decode(event) as Map<String, dynamic>;
+    } catch (_) {
+      return;
+    }
+    final type = data['type']?.toString() ?? '';
+    switch (type) {
+      case 'roomCreated':
+      case 'roomJoined':
+      case 'ack':
+      case 'error':
+        final requestId = data['requestId']?.toString();
+        if (requestId != null) {
+          final completer = _pending.remove(requestId);
+          if (completer != null && !completer.isCompleted) {
+            completer.complete(data);
+          }
+        }
+        if (type == 'roomCreated' || type == 'roomJoined') {
+          final user = data['user'];
+          if (user is Map) {
+            _connectionId = user['connectionId']?.toString();
+          }
+        }
+        break;
+      case 'favoriteReceived':
+        _emitPayload(_onFavoriteStreamController, data);
+        break;
+      case 'historyReceived':
+        _emitPayload(_onHistoryStreamController, data);
+        break;
+      case 'shieldWordReceived':
+        _emitPayload(_onShieldWordStreamController, data);
+        break;
+      case 'biliAccountReceived':
+        _emitPayload(_onBiliAccountStreamController, data);
+        break;
+      case 'roomDestroyed':
+        _onRoomDestroyedStreamController.add(
+          data['reason']?.toString() ?? data['roomId']?.toString() ?? '',
+        );
+        _connectionId = null;
+        state = SignalRConnectionState.disconnected;
+        _stateStreamController.add(state);
+        break;
+      case 'userUpdated':
+        final users = data['users'];
+        if (users is List) {
+          final list =
+              users.map((e) => RoomUser.fromObject(e)).toList();
+          _onRoomUserUpdatedStreamController.add(list);
+        }
+        break;
+      case 'pong':
+        break;
+    }
+  }
+
+  void _emitPayload(
+    StreamController<(bool, String)> controller,
+    Map<String, dynamic> data,
+  ) {
+    final payload = data['payload'];
+    if (payload is Map) {
+      final overlay = payload['overlay'] == true;
+      final content = payload['content']?.toString() ?? '';
+      controller.add((overlay, content));
+    }
+  }
+
+  String _nextRequestId() {
+    _requestCounter++;
+    return '${DateTime.now().microsecondsSinceEpoch}-$_requestCounter';
+  }
+
+  Future<Map<String, dynamic>> _request(Map<String, dynamic> message) async {
+    if (state != SignalRConnectionState.connected) {
+      throw Exception('not connected');
+    }
+    final requestId = _nextRequestId();
+    final completer = Completer<Map<String, dynamic>>();
+    _pending[requestId] = completer;
+    message['requestId'] = requestId;
+    try {
+      _sendRaw(message);
+      return await completer.future.timeout(const Duration(seconds: 10));
+    } finally {
+      _pending.remove(requestId);
+    }
+  }
+
+  void _sendRaw(Map<String, dynamic> message) {
+    final socket = _socket;
+    if (socket == null) {
+      throw Exception('not connected');
+    }
+    socket.add(json.encode(message));
   }
 
   Future<void> disconnect() async {
-    await hubConnection?.stop();
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    final socket = _socket;
+    _socket = null;
+    _connectionId = null;
+    await socket?.close();
     state = SignalRConnectionState.disconnected;
     _stateStreamController.add(state);
   }
 
   Future<Resp<String>> createRoom() async {
-    if (state != SignalRConnectionState.connected) {
-      throw Exception("not connected");
+    final data = await _request({
+      'type': 'createRoom',
+      'payload': {
+        'app': 'Simple Live TV',
+        'platform': 'tv',
+        'version': Utils.packageInfo.version,
+      },
+    });
+    if (data['type'] == 'error') {
+      return Resp<String>(
+        false,
+        data['message']?.toString() ?? 'create room failed',
+        null,
+      );
     }
-    String app = "Simple Live TV";
-    String platform = 'tv';
-    String version = Utils.packageInfo.version;
-    var resp = await hubConnection
-        ?.invoke("CreateRoom", args: [app, platform, version]);
-    return Resp<String>.fromObject(resp);
+    return Resp<String>(true, '', data['roomId']?.toString() ?? '');
   }
 
   Future<Resp> joinRoom(String roomId) async {
-    if (state != SignalRConnectionState.connected) {
-      throw Exception("not connected");
+    final data = await _request({
+      'type': 'joinRoom',
+      'roomId': roomId,
+      'payload': {
+        'app': 'Simple Live TV',
+        'platform': 'tv',
+        'version': Utils.packageInfo.version,
+      },
+    });
+    if (data['type'] == 'error') {
+      return Resp(false, data['message']?.toString() ?? 'join room failed', null);
     }
-    String app = "Simple Live TV";
-    String platform = 'tv';
-    String version = Utils.packageInfo.version;
-    var resp = await hubConnection
-        ?.invoke("JoinRoom", args: [roomId, app, platform, version]);
-    return Resp.fromObject(resp);
+    return Resp(true, '', data['roomId']?.toString() ?? roomId);
   }
 
   Future<Resp> sendContent({
@@ -124,15 +265,29 @@ class SignalRService {
     required bool overlay,
     required String content,
   }) async {
-    if (state != SignalRConnectionState.connected) {
-      throw Exception("not connected");
+    final actionName = action.isEmpty
+        ? action
+        : action[0].toLowerCase() + action.substring(1);
+    final data = await _request({
+      'type': actionName,
+      'roomId': roomName,
+      'payload': {
+        'overlay': overlay,
+        'content': content,
+      },
+    });
+    if (data['type'] == 'error') {
+      return Resp(false, data['message']?.toString() ?? 'send failed', null);
     }
-    var resp =
-        await hubConnection?.invoke(action, args: [roomName, overlay, content]);
-    return Resp.fromObject(resp);
+    return Resp(true, '', data);
   }
 
   void dispose() {
+    _heartbeatTimer?.cancel();
+    _heartbeatTimer = null;
+    final socket = _socket;
+    _socket = null;
+    socket?.close();
     _stateStreamController.close();
     _onFavoriteStreamController.close();
     _onHistoryStreamController.close();
@@ -140,8 +295,6 @@ class SignalRService {
     _onBiliAccountStreamController.close();
     _onRoomDestroyedStreamController.close();
     _onRoomUserUpdatedStreamController.close();
-
-    hubConnection?.stop();
   }
 }
 

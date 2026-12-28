@@ -408,10 +408,9 @@ void showPlayerSettings(LiveRoomController controller) {
                       .asMap()
                       .map((i, e) => MapEntry(i, e.quality))
                       .cast<int, String>(),
-                  value: controller.currentQuality,
+                  value: controller.currentQuality.value,
                   onChanged: (e) {
-                    Get.back();
-                    controller.currentQuality = e;
+                    controller.currentQuality.value = e;
                     controller.getPlayUrl();
                   },
                 ),
@@ -428,9 +427,8 @@ void showPlayerSettings(LiveRoomController controller) {
                       .asMap()
                       .map((i, e) => MapEntry(i, "线路${i + 1}"))
                       .cast<int, String>(),
-                  value: controller.currentLineIndex,
+                  value: controller.currentLineIndex.value,
                   onChanged: (e) {
-                    Get.back();
                     controller.changePlayLine(e);
                   },
                 ),

@@ -47,13 +47,19 @@ class RemoteSyncRoomController extends BaseController {
 
   void connect() async {
     listenSignalR();
-    await signalR.connect();
-    if (signalR.state == SignalRConnectionState.connected) {
-      if (roomId.isEmpty) {
-        createRoom();
-      } else {
-        joinRoom(roomId);
+    try {
+      await signalR.connect();
+      if (signalR.state == SignalRConnectionState.connected) {
+        if (roomId.isEmpty) {
+          createRoom();
+        } else {
+          joinRoom(roomId);
+        }
       }
+    } catch (e) {
+      SmartDialog.showToast("连接同步服务器失败");
+      Log.logPrint(e);
+      Get.back();
     }
   }
 

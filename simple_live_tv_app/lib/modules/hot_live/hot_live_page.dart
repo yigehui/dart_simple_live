@@ -7,6 +7,7 @@ import 'package:simple_live_tv_app/app/app_style.dart';
 import 'package:simple_live_tv_app/app/sites.dart';
 import 'package:simple_live_tv_app/modules/hot_live/hot_live_controller.dart';
 import 'package:simple_live_tv_app/routes/app_navigation.dart';
+import 'package:simple_live_tv_app/routes/route_path.dart';
 import 'package:simple_live_tv_app/widgets/app_scaffold.dart';
 import 'package:simple_live_tv_app/widgets/button/highlight_button.dart';
 import 'package:simple_live_tv_app/widgets/card/live_room_card.dart';
@@ -42,6 +43,12 @@ class HotLivePage extends GetView<HotliveController> {
                 ),
               ),
               AppStyle.hGap24,
+              HighlightButton(
+                focusNode: AppFocusNode(),
+                iconData: Icons.sort,
+                text: "排序",
+                onTap: () => Get.toNamed(RoutePath.kSiteSort),
+              ),
               const Spacer(),
               Obx(
                 () => Visibility(
@@ -69,28 +76,30 @@ class HotLivePage extends GetView<HotliveController> {
             ],
           ),
           AppStyle.vGap24,
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 36.w,
-            children: Sites.supportSites
-                .map(
-                  (e) => Obx(
-                    () => HighlightButton(
-                      icon: Image.asset(
-                        e.logo,
-                        width: 48.w,
-                        height: 48.w,
+          Obx(
+            () => Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 36.w,
+              children: Sites.supportSites
+                  .map(
+                    (e) => Obx(
+                      () => HighlightButton(
+                        icon: Image.asset(
+                          e.logo,
+                          width: 48.w,
+                          height: 48.w,
+                        ),
+                        text: e.name,
+                        selected: controller.siteId.value == e.id,
+                        focusNode: AppFocusNode(),
+                        onTap: () {
+                          controller.setSite(e.id);
+                        },
                       ),
-                      text: e.name,
-                      selected: controller.siteId.value == e.id,
-                      focusNode: AppFocusNode(),
-                      onTap: () {
-                        controller.setSite(e.id);
-                      },
                     ),
-                  ),
-                )
-                .toList(),
+                  )
+                  .toList(),
+            ),
           ),
           AppStyle.vGap24,
           Expanded(

@@ -1,13 +1,12 @@
 import 'package:get/get.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 import 'package:simple_live_tv_app/app/app_focus_node.dart';
-import 'package:simple_live_tv_app/app/constant.dart';
 import 'package:simple_live_tv_app/app/controller/base_controller.dart';
 import 'package:simple_live_tv_app/app/sites.dart';
 
 class CategoryController extends BasePageController<AppLiveCategory> {
-  var siteId = Constant.kBiliBili.obs;
-  var site = Sites.allSites[Constant.kBiliBili]!;
+  var siteId = Sites.supportSites.first.id.obs;
+  var site = Sites.supportSites.first;
 
   @override
   void onInit() {

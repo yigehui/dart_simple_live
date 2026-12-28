@@ -503,10 +503,17 @@ class SettingsPage extends GetView<SettingsController> {
       padding: AppStyle.edgeInsetsA48,
       children: [
         HighlightListTile(
+          focusNode: controller.siteSortFocusNode,
+          title: "直播平台排序",
+          subtitle: "调整热门直播、直播栏目和搜索页的平台顺序",
+          onTap: controller.siteSortTap,
+        ),
+        AppStyle.vGap24,
+        HighlightListTile(
           focusNode: controller.versionFocusNode,
           title: "版本",
           subtitle: "v${Utils.packageInfo.version}",
-          onTap: ()=>{},
+          onTap: () => {},
         ),
       ],
     );

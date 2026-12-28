@@ -1,5 +1,7 @@
+import 'package:get/get.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 import 'package:simple_live_tv_app/app/app_focus_node.dart';
+import 'package:simple_live_tv_app/app/controller/app_settings_controller.dart';
 
 class Sites {
   static final Map<String, Site> allSites = {
@@ -34,7 +36,17 @@ class Sites {
   };
 
   static List<Site> get supportSites {
-    return allSites.values.toList();
+    if (!Get.isRegistered<AppSettingsController>()) {
+      return allSites.values.toList();
+    }
+    final sort = AppSettingsController.instance.siteSort;
+    if (sort.isEmpty) {
+      return allSites.values.toList();
+    }
+    return sort
+        .where((key) => allSites.containsKey(key))
+        .map((key) => allSites[key]!)
+        .toList();
   }
 }
 

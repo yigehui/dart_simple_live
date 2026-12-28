@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:simple_live_tv_app/routes/app_navigation.dart';
+import 'package:simple_live_tv_app/routes/route_path.dart';
 import 'package:simple_live_tv_app/widgets/highlight_widget.dart';
 import 'package:simple_live_tv_app/widgets/net_image.dart';
 import 'package:get/get.dart';
@@ -42,6 +43,12 @@ class CategoryPage extends GetView<CategoryController> {
                 ),
               ),
               AppStyle.hGap24,
+              HighlightButton(
+                focusNode: AppFocusNode(),
+                iconData: Icons.sort,
+                text: "排序",
+                onTap: () => Get.toNamed(RoutePath.kSiteSort),
+              ),
               const Spacer(),
               Obx(
                 () => Visibility(
@@ -69,28 +76,30 @@ class CategoryPage extends GetView<CategoryController> {
             ],
           ),
           AppStyle.vGap24,
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 36.w,
-            children: Sites.supportSites
-                .map(
-                  (e) => Obx(
-                    () => HighlightButton(
-                      icon: Image.asset(
-                        e.logo,
-                        width: 48.w,
-                        height: 48.w,
+          Obx(
+            () => Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 36.w,
+              children: Sites.supportSites
+                  .map(
+                    (e) => Obx(
+                      () => HighlightButton(
+                        icon: Image.asset(
+                          e.logo,
+                          width: 48.w,
+                          height: 48.w,
+                        ),
+                        text: e.name,
+                        selected: controller.siteId.value == e.id,
+                        focusNode: AppFocusNode(),
+                        onTap: () {
+                          controller.setSite(e.id);
+                        },
                       ),
-                      text: e.name,
-                      selected: controller.siteId.value == e.id,
-                      focusNode: AppFocusNode(),
-                      onTap: () {
-                        controller.setSite(e.id);
-                      },
                     ),
-                  ),
-                )
-                .toList(),
+                  )
+                  .toList(),
+            ),
           ),
           AppStyle.vGap24,
           Expanded(

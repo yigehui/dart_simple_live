@@ -23,6 +23,8 @@ import 'package:simple_live_tv_app/modules/search/room/search_room_controller.da
 import 'package:simple_live_tv_app/modules/search/room/search_room_page.dart';
 import 'package:simple_live_tv_app/modules/settings/settings_controller.dart';
 import 'package:simple_live_tv_app/modules/settings/settings_page.dart';
+import 'package:simple_live_tv_app/modules/site_sort/site_sort_controller.dart';
+import 'package:simple_live_tv_app/modules/site_sort/site_sort_page.dart';
 import 'package:simple_live_tv_app/modules/sync/sync_controller.dart';
 import 'package:simple_live_tv_app/modules/sync/sync_page.dart';
 import 'package:simple_live_tv_app/modules/webdav/webdav_controller.dart';
@@ -58,6 +60,13 @@ class AppPages {
       page: () => const WebDavPage(),
       bindings: [
         BindingsBuilder.put(() => WebDavController()),
+      ],
+    ),
+    GetPage(
+      name: RoutePath.kSiteSort,
+      page: () => const SiteSortPage(),
+      bindings: [
+        BindingsBuilder.put(() => SiteSortController()),
       ],
     ),
 

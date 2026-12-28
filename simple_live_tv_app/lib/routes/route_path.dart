@@ -12,6 +12,9 @@ class RoutePath {
   /// WebDAV 同步
   static const kWebDav = "/webdav";
 
+  /// 直播平台排序
+  static const kSiteSort = "/site_sort";
+
   /// 搜索房间
   static const kSearchRoom = "/search/room";
 

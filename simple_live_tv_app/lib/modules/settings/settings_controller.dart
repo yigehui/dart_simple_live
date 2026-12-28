@@ -35,7 +35,7 @@ class SettingsController extends BaseController
         bilibiliFoucsNode.requestFocus();
       }
       if (tabIndex.value == 4) {
-        versionFocusNode.requestFocus();
+        siteSortFocusNode.requestFocus();
       }
     });
   }
@@ -57,6 +57,7 @@ class SettingsController extends BaseController
   var bilibiliFoucsNode = AppFocusNode();
   var douyuFoucsNode = AppFocusNode();
   var webdavFocusNode = AppFocusNode();
+  var siteSortFocusNode = AppFocusNode();
   var versionFocusNode = AppFocusNode();
   void bilibiliTap() async {
     if (BiliBiliAccountService.instance.logined.value) {
@@ -120,6 +121,10 @@ class SettingsController extends BaseController
 
   void webdavTap() {
     Get.toNamed(RoutePath.kWebDav);
+  }
+
+  void siteSortTap() {
+    Get.toNamed(RoutePath.kSiteSort);
   }
 
 }

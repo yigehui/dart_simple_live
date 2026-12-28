@@ -1,3 +1,4 @@
+import 'package:simple_live_tv_app/app/sites.dart';
 import 'package:simple_live_tv_app/services/local_storage_service.dart';
 
 import 'package:get/get.dart';
@@ -100,7 +101,24 @@ class AppSettingsController extends GetxController {
     updateFollowThreadCount.value = LocalStorageService.instance
         .getValue(LocalStorageService.kUpdateFollowThreadCount, 4);
 
+    initSiteSort();
+
     super.onInit();
+  }
+
+  void initSiteSort() {
+    final keys = Sites.allSites.keys.toList();
+    final sort = LocalStorageService.instance
+        .getValue(LocalStorageService.kSiteSort, keys.join(","))
+        .split(",")
+        .where((e) => e.isNotEmpty && keys.contains(e))
+        .toList();
+    for (final key in keys) {
+      if (!sort.contains(key)) {
+        sort.add(key);
+      }
+    }
+    siteSort.value = sort;
   }
 
   void setNoFirstRun() {

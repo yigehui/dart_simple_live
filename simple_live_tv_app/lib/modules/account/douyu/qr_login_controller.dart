@@ -86,6 +86,7 @@ class DouyuQRLoginController extends GetxController {
     _saving = true;
     try {
       DouyuAccountService.instance.setCookie(cookie);
+      DouyuAccountService.instance.markCookieRefreshed();
       SmartDialog.showToast("斗鱼登录成功，Cookie 已保存");
       Get.back(result: true);
     } finally {

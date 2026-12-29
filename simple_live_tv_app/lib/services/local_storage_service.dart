@@ -108,6 +108,9 @@ class LocalStorageService extends GetxService {
   /// 斗鱼cookie
   static const String kDouyuCookie = "DouyuCookie";
 
+  /// 斗鱼 Cookie 最近一次续期成功时间
+  static const String kDouyuCookieRefreshTime = "DouyuCookieRefreshTime";
+
   /// WebDAV 配置
   static const String kWebDAVUri = "WebDAVUri";
   static const String kWebDAVUser = "WebDAVUser";

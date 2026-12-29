@@ -123,6 +123,9 @@ class LocalStorageService extends GetxService {
   /// 斗鱼cookie
   static const String kDouyuCookie = "DouyuCookie";
 
+  /// 斗鱼 Cookie 最近一次续期成功时间
+  static const String kDouyuCookieRefreshTime = "DouyuCookieRefreshTime";
+
   ///主题色
   static const String kStyleColor = "kStyleColor";
 

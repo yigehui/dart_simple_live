@@ -72,7 +72,8 @@ class DouyuQRLoginController extends GetxController {
       Log.logPrint(e);
       if (!_pollErrorNotified) {
         _pollErrorNotified = true;
-        SmartDialog.showToast("斗鱼登录状态查询失败，请稍后重试");
+        final message = e.toString().replaceFirst('Exception: ', '');
+        SmartDialog.showToast("斗鱼登录失败：$message");
       }
     } finally {
       _polling = false;

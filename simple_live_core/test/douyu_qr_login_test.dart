@@ -10,7 +10,7 @@ void main() {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (options.path == 'https://passport.douyu.com/scan/generateCode') {
+          if (options.uri.path == '/scan/generateCode') {
             handler.resolve(
               Response(
                 requestOptions: options,
@@ -28,7 +28,7 @@ void main() {
             );
             return;
           }
-          if (options.path == 'https://passport.douyu.com/japi/scan/auth') {
+          if (options.uri.path == '/japi/scan/auth') {
             pollCount++;
             if (pollCount == 1) {
               handler.resolve(
@@ -56,6 +56,7 @@ void main() {
                 statusCode: 200,
                 headers: {
                   'set-cookie': [
+                    'LTP0=longtoken; Path=/; Domain=.douyu.com',
                     'acf_jwt_token=jwt; Path=/',
                     'dy_did=did; Path=/',
                   ],
@@ -70,20 +71,34 @@ void main() {
             );
             return;
           }
-          if (options.path == 'https://www.douyu.com/api/passport/login') {
-            callback = options.queryParameters['callback']?.toString();
+          if (options.uri.path == '/api/passport/login') {
+            if (options.uri.queryParameters['code'] == 'ticket') {
+              callback = options.uri.queryParameters['callback'];
+              expect(options.responseType, ResponseType.plain);
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 302,
+                  headers: {
+                    'location': ['/api/passport/login?code=next'],
+                    'set-cookie': ['acf_auth=auth; Path=/'],
+                  },
+                  data: '',
+                ),
+              );
+              return;
+            }
             handler.resolve(
               Response(
                 requestOptions: options,
                 statusCode: 200,
                 headers: {
                   'set-cookie': [
-                    'acf_auth=auth; Path=/',
                     'acf_uid=42; Path=/',
                     'Hm_lvt=drop; Path=/',
                   ],
                 },
-                data: {'error': 0},
+                data: 'appClient_json_callback({"error":0});',
               ),
             );
             return;
@@ -91,7 +106,7 @@ void main() {
           handler.reject(
             DioException(
               requestOptions: options,
-              message: 'unexpected ${options.path}',
+              message: 'unexpected ${options.uri}',
             ),
           );
         },
@@ -109,6 +124,7 @@ void main() {
     expect(result.cookie, contains('acf_auth=auth'));
     expect(result.cookie, contains('acf_uid=42'));
     expect(result.cookie, contains('dy_did=did'));
+    expect(result.cookie, contains('LTP0=longtoken'));
     expect(result.cookie, isNot(contains('Hm_lvt')));
   });
 
@@ -117,7 +133,7 @@ void main() {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (options.path == 'https://passport.douyu.com/scan/generateCode') {
+          if (options.uri.path == '/scan/generateCode') {
             handler.resolve(
               Response(
                 requestOptions: options,

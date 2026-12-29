@@ -71,6 +71,12 @@ jobs:
                   cd simple_live_tv_app
                   flutter pub get
 
+            - name: Test Douyu QR login
+              run: |
+                  cd simple_live_core
+                  dart pub get
+                  dart test test/douyu_qr_login_test.dart
+
             - name: Validate Android toolchain
               run: |
                   cd simple_live_tv_app

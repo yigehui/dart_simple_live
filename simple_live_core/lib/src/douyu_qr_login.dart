@@ -150,29 +150,16 @@ class DouyuQrLogin {
     if (status != 0) {
       throw Exception('斗鱼二维码状态异常（$status）');
     }
-    _finished = true;
     final data = body['data'];
     final rawUrl = data is Map ? '${data['url'] ?? ''}' : '';
-    final callback = _callbackUri(rawUrl);
-    final callbackResponse = await _send(() => _dio.get<dynamic>(
-          callback.toString(),
-          options: Options(
-            headers: _headers(),
-            responseType: ResponseType.json,
-            followRedirects: false,
-            validateStatus: (status) => status != null && status < 500,
-          ),
-        ));
-    if (callbackResponse.statusCode != 200) {
-      throw Exception('斗鱼登录确认失败');
-    }
     final cookies = <String, String>{};
     _collectCookies(response.headers, cookies);
-    _collectCookies(callbackResponse.headers, cookies);
+    await _followCallbackChain(rawUrl, cookies);
     final cookie = _buildCookie(cookies);
     if (cookie == null) {
       throw Exception('斗鱼登录成功但未获取到有效 Cookie');
     }
+    _finished = true;
     return DouyuQrPollResult(DouyuQrPollStatus.confirmed, cookie: cookie);
   }
 
@@ -195,12 +182,62 @@ class DouyuQrLogin {
           uri.userInfo.isNotEmpty ||
           uri.hasPort ||
           uri.fragment.isNotEmpty ||
-          uri.queryParameters.containsKey('callback')) {
+          uri.query.isEmpty) {
         throw const FormatException();
       }
       final query = Map<String, String>.from(uri.queryParameters)
         ..['callback'] = 'appClient_json_callback';
       return uri.replace(queryParameters: query);
+    } catch (_) {
+      throw Exception('斗鱼登录回调地址异常');
+    }
+  }
+
+  Future<void> _followCallbackChain(
+    String rawUrl,
+    Map<String, String> jar,
+  ) async {
+    var current = _callbackUri(rawUrl);
+    for (var hop = 0; hop < 8; hop++) {
+      final response = await _send(() => _dio.get<dynamic>(
+            current.toString(),
+            options: Options(
+              headers: _headers(),
+              responseType: ResponseType.plain,
+              followRedirects: false,
+              validateStatus: (status) => status != null && status < 500,
+            ),
+          ));
+      _collectCookies(response.headers, jar);
+      final status = response.statusCode ?? 0;
+      if (status >= 300 && status < 400) {
+        final locations = response.headers['location'];
+        final location =
+            locations == null || locations.isEmpty ? null : locations.first;
+        if (location == null || location.isEmpty) {
+          throw Exception('斗鱼登录回调缺少跳转地址');
+        }
+        current = _resolveDouyuRedirect(current, location);
+        continue;
+      }
+      if (status >= 400) {
+        throw Exception('斗鱼登录确认失败（$status）');
+      }
+      return;
+    }
+    throw Exception('斗鱼登录回调跳转次数过多');
+  }
+
+  Uri _resolveDouyuRedirect(Uri base, String location) {
+    try {
+      final target = base.resolve(location);
+      if (target.scheme != 'https' ||
+          !(target.host == 'douyu.com' || target.host.endsWith('.douyu.com')) ||
+          target.userInfo.isNotEmpty ||
+          target.hasPort) {
+        throw const FormatException();
+      }
+      return target;
     } catch (_) {
       throw Exception('斗鱼登录回调地址异常');
     }
@@ -220,7 +257,8 @@ class DouyuQrLogin {
       final key = pair.substring(0, index).trim();
       final value = pair.substring(index + 1).trim();
       if (value.isEmpty) {
-        jar.remove(key);
+        final lower = key.toLowerCase();
+        jar.removeWhere((name, _) => name.toLowerCase() == lower);
         continue;
       }
       if (value.runes.any((r) => r < 0x20 || r == 0x7f || r == 0x3b)) {
@@ -234,7 +272,8 @@ class DouyuQrLogin {
     final kept = <String, String>{};
     for (final entry in jar.entries) {
       final key = entry.key;
-      if (!key.startsWith('acf_') && !_extraCookieKeys.contains(key)) {
+      final lower = key.toLowerCase();
+      if (!lower.startsWith('acf_') && !_extraCookieKeys.contains(lower)) {
         continue;
       }
       final value = entry.value;
@@ -243,16 +282,27 @@ class DouyuQrLogin {
       }
       kept[key] = value;
     }
-    final hasJwt = kept.containsKey('acf_jwt_token');
-    final hasClassic =
-        kept.containsKey('acf_uid') && kept.containsKey('acf_auth');
-    final uid = kept['acf_uid'] ?? kept['m_uid'];
+    final hasJwt = _cookieValue(kept, 'acf_jwt_token') != null;
+    final hasClassic = _cookieValue(kept, 'acf_uid') != null &&
+        _cookieValue(kept, 'acf_auth') != null;
+    final uid =
+        _cookieValue(kept, 'acf_uid') ?? _cookieValue(kept, 'm_uid');
     final uidNumber = uid == null ? null : int.tryParse(uid);
     if ((!hasJwt && !hasClassic) || uidNumber == null || uidNumber <= 0) {
       return null;
     }
     final keys = kept.keys.toList()..sort();
     return keys.map((key) => '$key=${kept[key]}').join('; ');
+  }
+
+  String? _cookieValue(Map<String, String> jar, String name) {
+    final lower = name.toLowerCase();
+    for (final entry in jar.entries) {
+      if (entry.key.toLowerCase() == lower) {
+        return entry.value;
+      }
+    }
+    return null;
   }
 
   static int? _asInt(dynamic value) {

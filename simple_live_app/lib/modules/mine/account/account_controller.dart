@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_app/app/utils.dart';
-import 'package:simple_live_app/app/log.dart';
-import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_controller.dart';
 import 'package:simple_live_app/routes/route_path.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
 import 'package:simple_live_app/services/douyin_account_service.dart';
@@ -141,18 +139,7 @@ class AccountController extends GetxController {
       return;
     }
     DouyuAccountService.instance.setCookie(cookie.trim());
-    var synced = false;
-    try {
-      final dav = Get.isRegistered<RemoteSyncWebDAVController>()
-          ? Get.find<RemoteSyncWebDAVController>()
-          : Get.put(RemoteSyncWebDAVController(), permanent: true);
-      synced = await dav.autoUpload();
-    } catch (e) {
-      Log.logPrint(e);
-    }
-    SmartDialog.showToast(
-      synced ? "斗鱼 Cookie 已保存并同步到 WebDAV" : "斗鱼 Cookie 已保存，重新进入直播间后生效",
-    );
+    SmartDialog.showToast("斗鱼 Cookie 已保存，重新进入直播间后生效");
   }
 
   void douyinTap() async {

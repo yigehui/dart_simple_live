@@ -7,6 +7,7 @@ import 'package:simple_live_app/modules/indexed/indexed_controller.dart';
 import 'package:simple_live_app/modules/live_room/live_room_controller.dart';
 import 'package:simple_live_app/modules/live_room/live_room_page.dart';
 import 'package:simple_live_app/modules/settings/follow_settings_page.dart';
+import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_controller.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_config_page.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_page.dart';
 import 'package:simple_live_app/modules/sync/sync_page.dart';
@@ -233,6 +234,11 @@ class AppPages {
     GetPage(
       name: RoutePath.kRemoteSyncWebDav,
       page: () => const RemoteSyncWebDAVPage(),
+      bindings: [
+        BindingsBuilder.put(
+          () => RemoteSyncWebDAVController(),
+        ),
+      ],
     ),
     //远程同步-WebDAVConfig
     GetPage(

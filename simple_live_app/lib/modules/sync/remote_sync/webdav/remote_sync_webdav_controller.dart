@@ -161,43 +161,6 @@ class RemoteSyncWebDAVController extends BaseController {
     });
   }
 
-  // 扫码或手动更新账号后自动备份，不弹全屏加载，失败不影响本地 Cookie 保存。
-  Future<bool> autoUpload() async {
-    final uri = LocalStorageService.instance
-        .getValue(LocalStorageService.kWebDAVUri, "");
-    if (uri.isEmpty) {
-      return false;
-    }
-    try {
-      final user = LocalStorageService.instance
-          .getValue(LocalStorageService.kWebDAVUser, "");
-      final password = LocalStorageService.instance
-          .getValue(LocalStorageService.kWebDAVPassword, "");
-      final client = DAVClient(uri, user, password);
-      if (!await client.pingCompleter.future) {
-        return false;
-      }
-      final value = await _backupData();
-      if (value.isEmpty) {
-        return false;
-      }
-      final result = await client.backup(Uint8List.fromList(value));
-      if (!result) {
-        return false;
-      }
-      final uploadTime = DateTime.now();
-      lastUploadTime.value = Utils.parseTime(uploadTime);
-      LocalStorageService.instance.setValue(
-        LocalStorageService.kWebDAVLastUploadTime,
-        uploadTime.millisecondsSinceEpoch,
-      );
-      return true;
-    } catch (e) {
-      Log.e("WebDAV 自动备份失败：$e", StackTrace.current);
-      return false;
-    }
-  }
-
   // 备份所有数据
   Future<List<int>> _backupData() async {
     final archive = Archive();

@@ -4,7 +4,6 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_tv_app/app/log.dart';
 import 'package:simple_live_tv_app/services/douyu_account_service.dart';
-import 'package:simple_live_tv_app/services/webdav_sync_service.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 
 enum DouyuQRStatus { loading, unscanned, scanned, expired, failed }
@@ -87,15 +86,7 @@ class DouyuQRLoginController extends GetxController {
     _saving = true;
     try {
       DouyuAccountService.instance.setCookie(cookie);
-      var synced = false;
-      try {
-        synced = await WebDavSyncService.instance.syncAfterAccountChange();
-      } catch (e) {
-        Log.logPrint(e);
-      }
-      SmartDialog.showToast(
-        synced ? "斗鱼登录成功，已保存并同步到 WebDAV" : "斗鱼登录成功，Cookie 已保存",
-      );
+      SmartDialog.showToast("斗鱼登录成功，Cookie 已保存");
       Get.back(result: true);
     } finally {
       _saving = false;

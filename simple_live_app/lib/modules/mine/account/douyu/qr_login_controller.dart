@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_app/app/log.dart';
-import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_controller.dart';
 import 'package:simple_live_app/services/douyu_account_service.dart';
 import 'package:simple_live_core/simple_live_core.dart';
 
@@ -87,18 +86,7 @@ class DouyuQRLoginController extends GetxController {
     _saving = true;
     try {
       DouyuAccountService.instance.setCookie(cookie);
-      var synced = false;
-      try {
-        final dav = Get.isRegistered<RemoteSyncWebDAVController>()
-            ? Get.find<RemoteSyncWebDAVController>()
-            : Get.put(RemoteSyncWebDAVController(), permanent: true);
-        synced = await dav.autoUpload();
-      } catch (e) {
-        Log.logPrint(e);
-      }
-      SmartDialog.showToast(
-        synced ? "斗鱼登录成功，已保存并同步到 WebDAV" : "斗鱼登录成功，Cookie 已保存",
-      );
+      SmartDialog.showToast("斗鱼登录成功，Cookie 已保存");
       Get.back(result: true);
     } finally {
       _saving = false;

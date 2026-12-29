@@ -3,13 +3,11 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_tv_app/app/app_focus_node.dart';
 import 'package:simple_live_tv_app/app/controller/base_controller.dart';
-import 'package:simple_live_tv_app/app/log.dart';
 import 'package:simple_live_tv_app/app/utils.dart';
 import 'package:simple_live_tv_app/routes/app_navigation.dart';
 import 'package:simple_live_tv_app/routes/route_path.dart';
 import 'package:simple_live_tv_app/services/bilibili_account_service.dart';
 import 'package:simple_live_tv_app/services/douyu_account_service.dart';
-import 'package:simple_live_tv_app/services/webdav_sync_service.dart';
 
 class SettingsController extends BaseController
     with GetTickerProviderStateMixin {
@@ -158,15 +156,7 @@ class SettingsController extends BaseController
       return;
     }
     DouyuAccountService.instance.setCookie(cookie);
-    var synced = false;
-    try {
-      synced = await WebDavSyncService.instance.syncAfterAccountChange();
-    } catch (e) {
-      Log.logPrint(e);
-    }
-    SmartDialog.showToast(
-      synced ? "斗鱼 Cookie 已保存并同步到 WebDAV" : "斗鱼 Cookie 已保存，重新进入直播间后生效",
-    );
+    SmartDialog.showToast("斗鱼 Cookie 已保存，重新进入直播间后生效");
   }
 
   void webdavTap() {

@@ -109,22 +109,6 @@ class WebDavSyncService extends GetxService {
     }
   }
 
-  Future<bool> syncAfterAccountChange() async {
-    if (!configured.value) {
-      return false;
-    }
-    try {
-      if (!connected.value && !await restoreConnection()) {
-        return false;
-      }
-      await upload();
-      return true;
-    } catch (e) {
-      Log.w('WebDAV 自动同步失败：$e');
-      return false;
-    }
-  }
-
   void clearConfig() {
     _davClient = null;
     uri = "";

@@ -68,7 +68,7 @@ class DouyuQRLoginPage extends GetView<DouyuQRLoginController> {
           const Padding(
             padding: AppStyle.edgeInsetsA24,
             child: Text(
-              "请使用斗鱼 App 扫描二维码登录\n扫码后在手机上确认，登录成功会自动保存并同步 WebDAV",
+              "请使用斗鱼 App 扫描二维码登录\n扫码后在手机上确认，登录成功会自动保存 Cookie",
               textAlign: TextAlign.center,
             ),
           ),

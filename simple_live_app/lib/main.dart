@@ -21,7 +21,6 @@ import 'package:simple_live_app/models/db/follow_user.dart';
 import 'package:simple_live_app/models/db/follow_user_tag.dart';
 import 'package:simple_live_app/models/db/history.dart';
 import 'package:simple_live_app/modules/other/debug_log_page.dart';
-import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_controller.dart';
 import 'package:simple_live_app/routes/app_pages.dart';
 import 'package:simple_live_app/routes/route_path.dart';
 import 'package:simple_live_app/services/bilibili_account_service.dart';
@@ -139,8 +138,6 @@ Future initServices() async {
   Get.put(DouyuAccountService());
 
   Get.put(SyncService());
-
-  Get.put(RemoteSyncWebDAVController(), permanent: true);
 
   Get.put(FollowService());
 

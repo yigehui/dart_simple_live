@@ -54,13 +54,13 @@ void main() {
               Response(
                 requestOptions: options,
                 statusCode: 200,
-                headers: {
+                headers: Headers.fromMap({
                   'set-cookie': [
                     'LTP0=longtoken; Path=/; Domain=.douyu.com',
                     'acf_jwt_token=jwt; Path=/',
                     'dy_did=did; Path=/',
                   ],
-                },
+                }),
                 data: {
                   'error': 0,
                   'data': {
@@ -79,10 +79,10 @@ void main() {
                 Response(
                   requestOptions: options,
                   statusCode: 302,
-                  headers: {
+                  headers: Headers.fromMap({
                     'location': ['/api/passport/login?code=next'],
                     'set-cookie': ['acf_auth=auth; Path=/'],
-                  },
+                  }),
                   data: '',
                 ),
               );
@@ -92,12 +92,12 @@ void main() {
               Response(
                 requestOptions: options,
                 statusCode: 200,
-                headers: {
+                headers: Headers.fromMap({
                   'set-cookie': [
                     'acf_uid=42; Path=/',
                     'Hm_lvt=drop; Path=/',
                   ],
-                },
+                }),
                 data: 'appClient_json_callback({"error":0});',
               ),
             );

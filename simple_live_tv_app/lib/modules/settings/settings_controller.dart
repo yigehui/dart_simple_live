@@ -3,11 +3,13 @@ import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:simple_live_tv_app/app/app_focus_node.dart';
 import 'package:simple_live_tv_app/app/controller/base_controller.dart';
+import 'package:simple_live_tv_app/app/log.dart';
 import 'package:simple_live_tv_app/app/utils.dart';
 import 'package:simple_live_tv_app/routes/app_navigation.dart';
 import 'package:simple_live_tv_app/routes/route_path.dart';
 import 'package:simple_live_tv_app/services/bilibili_account_service.dart';
 import 'package:simple_live_tv_app/services/douyu_account_service.dart';
+import 'package:simple_live_tv_app/services/webdav_sync_service.dart';
 
 class SettingsController extends BaseController
     with GetTickerProviderStateMixin {
@@ -71,18 +73,58 @@ class SettingsController extends BaseController
   }
 
   void douyuTap() async {
-    if (DouyuAccountService.instance.hasCookie.value) {
-      var result = await Utils.showAlertDialog(
-        "确定要清除斗鱼 Cookie 吗？清除后使用游客身份，播放地址约 5 分钟过期。",
-        title: "清除斗鱼 Cookie",
-      );
-      if (result) {
-        DouyuAccountService.instance.clearCookie();
-        SmartDialog.showToast("已清除斗鱼 Cookie");
-      }
+    final hasCookie = DouyuAccountService.instance.hasCookie.value;
+    final choice = await Get.dialog<String>(
+      AlertDialog(
+        backgroundColor: Get.theme.cardColor,
+        surfaceTintColor: Colors.transparent,
+        title: const Text("斗鱼账号"),
+        content: Text(
+          hasCookie ? "当前已配置 Cookie，可直接扫码更新。" : "请选择登录方式。",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(result: "qr"),
+            child: const Text("扫码登录"),
+          ),
+          TextButton(
+            onPressed: () => Get.back(result: "cookie"),
+            child: const Text("手动输入 Cookie"),
+          ),
+          if (hasCookie)
+            TextButton(
+              onPressed: () => Get.back(result: "clear"),
+              child: const Text("清除 Cookie"),
+            ),
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text("取消"),
+          ),
+        ],
+      ),
+    );
+    if (choice == "qr") {
+      await AppNavigator.toDouyuQRLogin();
       return;
     }
+    if (choice == "cookie") {
+      await _manualDouyuCookieLogin();
+      return;
+    }
+    if (choice != "clear") {
+      return;
+    }
+    var result = await Utils.showAlertDialog(
+      "确定要清除斗鱼 Cookie 吗？清除后使用游客身份，高清清晰度需要重新登录。",
+      title: "清除斗鱼 Cookie",
+    );
+    if (result) {
+      DouyuAccountService.instance.clearCookie();
+      SmartDialog.showToast("已清除斗鱼 Cookie");
+    }
+  }
 
+  Future<void> _manualDouyuCookieLogin() async {
     var textController = TextEditingController();
     var cookie = await Get.dialog<String>(
       AlertDialog(
@@ -116,7 +158,15 @@ class SettingsController extends BaseController
       return;
     }
     DouyuAccountService.instance.setCookie(cookie);
-    SmartDialog.showToast("斗鱼 Cookie 已保存，重新进入直播间后生效");
+    var synced = false;
+    try {
+      synced = await WebDavSyncService.instance.syncAfterAccountChange();
+    } catch (e) {
+      Log.logPrint(e);
+    }
+    SmartDialog.showToast(
+      synced ? "斗鱼 Cookie 已保存并同步到 WebDAV" : "斗鱼 Cookie 已保存，重新进入直播间后生效",
+    );
   }
 
   void webdavTap() {

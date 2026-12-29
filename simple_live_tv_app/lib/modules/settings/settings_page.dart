@@ -440,8 +440,8 @@ class SettingsPage extends GetView<SettingsController> {
             focusNode: controller.douyuFoucsNode,
             title: "斗鱼账号",
             subtitle: DouyuAccountService.instance.hasCookie.value
-                ? "已配置 Cookie（${DouyuAccountService.instance.cookie.length} 字符）"
-                : "未配置，点击输入 Cookie",
+                ? "已配置 Cookie（${DouyuAccountService.instance.cookie.length} 字符），点击扫码更新"
+                : "未配置，点击扫码或输入 Cookie",
             leading: Image.asset(
               "assets/images/douyu.png",
               width: 64.w,

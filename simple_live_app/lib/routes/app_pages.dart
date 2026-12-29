@@ -8,7 +8,6 @@ import 'package:simple_live_app/modules/live_room/live_room_controller.dart';
 import 'package:simple_live_app/modules/live_room/live_room_page.dart';
 import 'package:simple_live_app/modules/settings/follow_settings_page.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_config_page.dart';
-import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_controller.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/webdav/remote_sync_webdav_page.dart';
 import 'package:simple_live_app/modules/sync/sync_page.dart';
 import 'package:simple_live_app/modules/sync/remote_sync/room/remote_sync_room_controller.dart';
@@ -29,6 +28,8 @@ import 'package:simple_live_app/modules/mine/account/bilibili/qr_login_controlle
 import 'package:simple_live_app/modules/mine/account/bilibili/qr_login_page.dart';
 import 'package:simple_live_app/modules/mine/account/bilibili/web_login_controller.dart';
 import 'package:simple_live_app/modules/mine/account/bilibili/web_login_page.dart';
+import 'package:simple_live_app/modules/mine/account/douyu/qr_login_controller.dart';
+import 'package:simple_live_app/modules/mine/account/douyu/qr_login_page.dart';
 import 'package:simple_live_app/modules/settings/appstyle_setting_page.dart';
 import 'package:simple_live_app/modules/settings/auto_exit_settings_page.dart';
 import 'package:simple_live_app/modules/settings/danmu_settings_page.dart';
@@ -172,6 +173,14 @@ class AppPages {
         BindingsBuilder.put(() => BiliBiliQRLoginController()),
       ],
     ),
+    //斗鱼二维码登录
+    GetPage(
+      name: RoutePath.kDouyuQRLogin,
+      page: () => const DouyuQRLoginPage(),
+      bindings: [
+        BindingsBuilder.put(() => DouyuQRLoginController()),
+      ],
+    ),
     // 数据同步
     GetPage(
       name: RoutePath.kSync,
@@ -224,11 +233,6 @@ class AppPages {
     GetPage(
       name: RoutePath.kRemoteSyncWebDav,
       page: () => const RemoteSyncWebDAVPage(),
-      bindings: [
-        BindingsBuilder.put(
-              () => RemoteSyncWebDAVController(),
-        ),
-      ],
     ),
     //远程同步-WebDAVConfig
     GetPage(

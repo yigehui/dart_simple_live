@@ -48,11 +48,9 @@ class AccountPage extends GetView<AccountController> {
               ),
               title: const Text("斗鱼直播"),
               subtitle: Text(DouyuAccountService.instance.hasCookie.value
-                  ? "已自定义 Cookie（${DouyuAccountService.instance.cookie.length} 字符）"
-                  : "未配置（游客流约 5 分钟过期）"),
-              trailing: DouyuAccountService.instance.hasCookie.value
-                  ? const Icon(Icons.delete_outline)
-                  : const Icon(Icons.chevron_right),
+                  ? "已配置 Cookie（${DouyuAccountService.instance.cookie.length} 字符），点击扫码更新"
+                  : "未配置，点击扫码登录"),
+              trailing: const Icon(Icons.chevron_right),
               onTap: controller.douyuTap,
             ),
           ),

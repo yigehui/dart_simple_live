@@ -67,6 +67,12 @@ class DouyuQrLogin {
         'x-requested-with': 'XMLHttpRequest',
       };
 
+  Map<String, String> _callbackHeaders() => {
+        'user-agent': _userAgent,
+        'referer': _loginPage,
+        'x-requested-with': 'XMLHttpRequest',
+      };
+
   Future<DouyuQrLoginInfo> generate() async {
     final response = await _send(() => _dio.post<dynamic>(
           '$_passport/scan/generateCode',
@@ -202,7 +208,7 @@ class DouyuQrLogin {
       final response = await _send(() => _dio.get<dynamic>(
             current.toString(),
             options: Options(
-              headers: _headers(),
+              headers: _callbackHeaders(),
               responseType: ResponseType.plain,
               followRedirects: false,
               validateStatus: (status) => status != null && status < 500,

@@ -35,7 +35,7 @@ class DouyuAccountService extends GetxService {
       const Duration(hours: 1),
       (_) => _refreshIfDue(),
     );
-    Timer(const Duration(seconds: 5), (_) => _refreshIfDue());
+    Timer(const Duration(seconds: 5), () => _refreshIfDue());
   }
 
   void markCookieRefreshed() {
